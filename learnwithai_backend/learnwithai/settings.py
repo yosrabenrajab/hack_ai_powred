@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     # Local apps
     "users.apps.UsersConfig",
     "assets.apps.AssetsConfig",
+    "profiles.apps.ProfilesConfig",
 ]
 
 MIDDLEWARE = [

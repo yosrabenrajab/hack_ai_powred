@@ -101,21 +101,6 @@ const AssetsPage: React.FC = () => {
         }
     };
 
-    const handleDownload = async (asset: Asset) => {
-        try {
-            // Directly use the file_url from the asset
-            const link = document.createElement('a');
-            link.href = asset.file_url;
-            link.download = asset.name || 'download';
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            toast.success(`Downloading "${asset.name}"`);
-        } catch (error) {
-            console.error("Download error:", error);
-            toast.error("Failed to download file. Please try again.");
-        }
-    };
 
     return (
         <div className="container mx-auto p-4 md:p-8 space-y-4">
@@ -216,6 +201,8 @@ const AssetsPage: React.FC = () => {
                                                     <DropdownMenuItem asChild>
                                                         <a
                                                             href={asset.file_url}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
                                                             download={asset.name}
                                                             className="w-full flex items-center cursor-pointer"
                                                         >

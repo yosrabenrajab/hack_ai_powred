@@ -1,40 +1,39 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
-import HomePage from './pages/HomePage';
+
+// Layouts
+import AppLayout from './components/AppLayout'; // Import the new layout
+
+// Pages
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import DashboardPage from './pages/DashboardPage';
-import ProtectedRoute from './components/ProtectedRoute';
 import AssetsPage from './pages/AssetsPage';
-import { Toaster } from "sonner";
+import ProfilePage from './pages/ProfilePage';
+import { Toaster } from 'sonner';
 
 function App() {
   const { user, isLoading } = useAuth();
 
-  // This prevents flashing the login page while auth state is loading
   if (isLoading) {
-    return <div>Loading application...</div>;
+    return <div className="dark min-h-screen flex items-center justify-center">Loading...</div>;
   }
   
   return (
     <Router>
       <Routes>
-        {/* Public Routes */}
-        <Route path="/" element={!user ? <HomePage /> : <Navigate to="/dashboard" />} />
         <Route path="/login" element={!user ? <LoginPage /> : <Navigate to="/dashboard" />} />
         <Route path="/register" element={!user ? <RegisterPage /> : <Navigate to="/dashboard" />} />
-
-        {/* Protected Routes */}
-        <Route element={<ProtectedRoute />}>
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/assets" element={<AssetsPage />} />
-          {/* Add other protected routes here */}
-        </Route>
         
-        {/* Fallback Route */}
-        <Route path="*" element={<Navigate to="/" />} />
+        {/* Protected Routes Wrapper */}
+        <Route path="/*" element={user ? <AppLayout /> : <Navigate to="/login" />}>
+            <Route path="dashboard" element={<DashboardPage />} />
+            <Route path="assets" element={<AssetsPage />} />
+            <Route path="profile" element={<ProfilePage />} />
+            <Route index element={<Navigate to="/dashboard" />} /> {/* Default route */}
+        </Route>
       </Routes>
-      <Toaster />
+      <Toaster richColors theme="dark" />
     </Router>
   )
 }

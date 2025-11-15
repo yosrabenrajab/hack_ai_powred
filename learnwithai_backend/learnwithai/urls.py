@@ -21,6 +21,8 @@ urlpatterns = [
         path('users/', include('users.urls')),
         # Assets app endpoints
         path('assets/', include('assets.urls')),
+        # Profiles app endpoints
+        path('profiles/', include('profiles.urls')),
     ])),
 ]
 
