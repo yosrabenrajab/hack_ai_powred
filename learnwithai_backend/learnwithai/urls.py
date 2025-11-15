@@ -23,6 +23,8 @@ urlpatterns = [
         path('assets/', include('assets.urls')),
         # Profiles app endpoints
         path('profiles/', include('profiles.urls')),
+        # Courses app endpoints
+        path('courses/', include('courses.urls')),
     ])),
 ]
 

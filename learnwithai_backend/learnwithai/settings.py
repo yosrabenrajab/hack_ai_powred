@@ -44,10 +44,13 @@ INSTALLED_APPS = [
     "corsheaders",
     "rest_framework",
     "rest_framework_simplejwt",
+    "django_q",
     # Local apps
     "users.apps.UsersConfig",
     "assets.apps.AssetsConfig",
     "profiles.apps.ProfilesConfig",
+    "courses.apps.CoursesConfig",
+    "ai_integration.apps.AiIntegrationConfig",
 ]
 
 MIDDLEWARE = [
@@ -153,6 +156,20 @@ REST_FRAMEWORK = {
 }
 
 
+# Django-Q2 Configuration
+Q_CLUSTER = {
+    'name': 'LearnWithAICluster',
+    'workers': 4, # Number of worker processes
+    'recycle': 500,
+    'timeout': 600, # 10-minute timeout for tasks
+    'compress': True,
+    'save_limit': 250,
+    'queue_limit': 500,
+    'cpu_affinity': 1,
+    'label': 'Django Q',
+    'orm': 'default', # Use the default Django ORM
+}
+
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
@@ -163,3 +180,8 @@ STATIC_URL = "static/"
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+# AI Integration Settings
+AI_PROVIDER = 'ai_integration.providers.local_qwen.LocalQwenProvider' # Default provider
+LOCAL_AI_API_URL = 'http://127.0.0.1:1234/v1/chat/completions'
+LOCAL_AI_MODEL_NAME = 'qwen3-1.7b'
