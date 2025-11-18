@@ -4,13 +4,12 @@ from django.conf import settings
 from .base import AIGenerationProvider
 from .. import prompts, schemas
 
+
 class LocalQwenProvider(AIGenerationProvider):
 
-    def _make_api_call(self, system_prompt: str, user_prompt: str, json_schema: dict) -> dict:
-        """
-        A private helper method to handle the actual API request and response parsing.
-        This prevents code duplication.
-        """
+    def _make_api_call(
+        self, system_prompt: str, user_prompt: str, json_schema: dict
+    ) -> dict:
         api_url = settings.LOCAL_AI_API_URL
         model_name = settings.LOCAL_AI_MODEL_NAME
 
@@ -18,41 +17,125 @@ class LocalQwenProvider(AIGenerationProvider):
             "model": model_name,
             "messages": [
                 {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt}
+                {"role": "user", "content": user_prompt},
             ],
-            "response_format": { "type": "json_schema", "json_schema": json_schema },
+            "response_format": {"type": "json_schema", "json_schema": json_schema},
             "temperature": 0.5,
         }
 
-        try:
-            response = requests.post(api_url, json=payload, timeout=120)
-            response.raise_for_status()
-            
-            response_json = response.json()
-            content_string = response_json['choices'][0]['message']['content']
-            
-            if content_string.strip().startswith("```json"):
-                content_string = content_string.strip()[7:-3]
+        # Debug log for outgoing request
+        print("\n" + "=" * 50)
+        print(">>> SENDING REQUEST TO LOCAL AI MODEL")
+        print(f"URL: {api_url}")
+        print("PAYLOAD:")
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+        print("=" * 50 + "\n")
 
-            return json.loads(content_string)
+        try:
+            # Timeout after 5 minutes
+            response = requests.post(api_url, json=payload, timeout=300)
+
+            # Debug log for response status
+            print(f"<<< RECEIVED RESPONSE: STATUS {response.status_code}")
+
+            # Check for HTTP errors
+            response.raise_for_status()
+
+            # Parse JSON response
+            response_json = response.json()
+
+            # Debug log for raw response
+            print("--- RAW RESPONSE ---")
+            print(json.dumps(response_json, indent=2, ensure_ascii=False))
+            print("-------------------")
+
+            # Validate response structure
+            if "choices" not in response_json or not response_json["choices"]:
+                print(
+                    "[AI Provider Error]: Unexpected response structure - missing 'choices'"
+                )
+                return {}
+
+            message = response_json["choices"][0].get("message", {})
+            content_string = message.get("content", "")
+
+            if not content_string:
+                print("[AI Provider Error]: Empty content in response")
+                return {}
+
+            # Clean up the content string if it's wrapped in markdown code blocks
+            if content_string.strip().startswith("```json"):
+                content_string = content_string.strip()[
+                    7:
+                ].strip()  # Remove leading ```json
+                if content_string.endswith("```"):
+                    content_string = content_string[:-3].strip()  # Remove trailing ```
+
+            # Parse the JSON content
+            try:
+                return json.loads(content_string)
+            except json.JSONDecodeError as e:
+                print(f"[AI Provider Error]: Failed to parse JSON content: {e}")
+                print(f"Content (first 200 chars): {content_string[:200]}...")
+                return {}
+
+        except requests.exceptions.ConnectionError as e:
+            print(
+                f"\n[AI Provider Connection Error]: Could not connect to Local AI at {api_url}"
+            )
+            print(f"Error details: {str(e)}")
+            print(
+                "Please ensure LM Studio (or your AI server) is running and listening on this port."
+            )
+            return {}
+
+        except requests.exceptions.Timeout:
+            print(
+                f"[AI Provider Timeout Error]: Request to {api_url} timed out after 300 seconds"
+            )
+            return {}
+
+        except requests.exceptions.HTTPError as e:
+            status_code = (
+                e.response.status_code
+                if hasattr(e, "response") and e.response
+                else "unknown"
+            )
+            print(f"[AI Provider HTTP Error {status_code}]: {str(e)}")
+            if hasattr(e, "response") and e.response:
+                try:
+                    error_details = e.response.json()
+                    print(f"Error details: {json.dumps(error_details, indent=2)}")
+                except:
+                    print(f"Response text: {getattr(e.response, 'text', '')[:500]}...")
+            return {}
 
         except requests.exceptions.RequestException as e:
-            print(f"Error communicating with local AI model: {e}")
+            print(f"[AI Provider Request Error]: {str(e)}")
             return {}
-        except (json.JSONDecodeError, KeyError) as e:
-            print(f"Error decoding AI response: {e}")
+
+        except Exception as e:
+            print(f"[AI Provider Unexpected Error]: {str(e)}")
+            import traceback
+
+            traceback.print_exc()
             return {}
 
     # --- FIX: Rename this method to match the abstract method in base.py ---
+
     def generate_units(self, course, profile) -> list:
         """
         Generates and returns a list of units for a course.
         """
-        system_prompt, user_prompt = prompts.build_unit_generation_prompt(course, profile)
-        json_schema = schemas.get_unit_generation_schema() # Renamed schema function for clarity
-        
+        system_prompt, user_prompt = prompts.build_unit_generation_prompt(
+            course, profile
+        )
+        json_schema = (
+            schemas.get_unit_generation_schema()
+        )  # Renamed schema function for clarity
+
         response_data = self._make_api_call(system_prompt, user_prompt, json_schema)
-        
+
         return response_data.get("units", [])
 
     # --- FIX: Rename this method to match the abstract method in base.py ---
@@ -60,9 +143,24 @@ class LocalQwenProvider(AIGenerationProvider):
         """
         Generates and returns a list of lessons for a specific unit.
         """
-        system_prompt, user_prompt = prompts.build_lesson_generation_prompt(course, profile, unit)
-        json_schema = schemas.get_lesson_generation_schema() # Renamed schema function for clarity
+        system_prompt, user_prompt = prompts.build_lesson_generation_prompt(
+            course, profile, unit
+        )
+        json_schema = (
+            schemas.get_lesson_generation_schema()
+        )  # Renamed schema function for clarity
 
         response_data = self._make_api_call(system_prompt, user_prompt, json_schema)
-        
+
         return response_data.get("lessons", [])
+
+    def generate_lesson_content(self, course, profile, unit, lesson) -> list:
+        """Generates and returns a list of content components for a lesson."""
+        system_prompt, user_prompt = prompts.build_lesson_content_prompt(
+            course, profile, unit, lesson
+        )
+        json_schema = schemas.get_lesson_content_schema()
+
+        response_data = self._make_api_call(system_prompt, user_prompt, json_schema)
+
+        return response_data.get("content", [])

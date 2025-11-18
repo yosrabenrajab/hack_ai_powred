@@ -105,3 +105,37 @@ def get_lesson_generation_schema() -> dict:
             "required": ["lessons"],
         },
     }
+
+
+def get_lesson_content_schema() -> dict:
+    """
+    Returns the JSON schema for generating an array of lesson components.
+    This schema is complex because it needs to define all possible component types.
+    """
+    # Define all component schemas based on the provided types
+    component_schemas = [
+        {"type": "object", "properties": {"type": {"const": "text"}, "text": {"type": "string"}}, "required": ["type", "text"]},
+        {"type": "object", "properties": {"type": {"const": "heading"}, "level": {"type": "integer", "enum": [1, 2, 3, 4]}, "text": {"type": "string"}}, "required": ["type", "level", "text"]},
+        {"type": "object", "properties": {"type": {"const": "code"}, "language": {"type": "string"}, "code": {"type": "string"}}, "required": ["type", "language", "code"]},
+        {"type": "object", "properties": {"type": {"const": "list"}, "ordered": {"type": "boolean"}, "items": {"type": "array", "items": {"type": "string"}}}, "required": ["type", "ordered", "items"]},
+        {"type": "object", "properties": {"type": {"const": "alert"}, "variant": {"enum": ["info", "warning", "error", "success"]}, "text": {"type": "string"}}, "required": ["type", "variant", "text"]},
+        # Add other component schemas here for a more robust generation...
+    ]
+
+    return {
+        "name": "lesson_content_response",
+        "strict": "true",
+        "schema": {
+            "type": "object",
+            "properties": {
+                "content": {
+                    "type": "array",
+                    "description": "An array of content components that make up the lesson.",
+                    "items": {
+                        "oneOf": component_schemas # Use oneOf to allow any of the defined component types
+                    }
+                }
+            },
+            "required": ["content"]
+        }
+    }

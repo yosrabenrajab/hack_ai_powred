@@ -78,6 +78,12 @@ class Lesson(models.Model):
     class LessonType(models.TextChoices):
         LESSON = "lesson", "Lesson"
         QUIZ = "quiz", "Quiz"
+        
+    class ContentStatus(models.TextChoices):
+        EMPTY = 'empty', 'Empty'
+        GENERATING = 'generating', 'Generating'
+        COMPLETED = 'completed', 'Completed'
+        FAILED = 'failed', 'Failed'
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     title = models.CharField(max_length=255)
@@ -87,6 +93,11 @@ class Lesson(models.Model):
     )
     order = models.PositiveIntegerField()
     content = models.JSONField(default=dict, blank=True)  # Flexible content field
+    content_status = models.CharField(
+        max_length=20,
+        choices=ContentStatus.choices,
+        default=ContentStatus.EMPTY
+    )
     unit = models.ForeignKey(Unit, on_delete=models.CASCADE, related_name="lessons")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

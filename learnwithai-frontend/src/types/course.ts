@@ -1,10 +1,15 @@
+import type { LessonComponent } from "./lessonComponents";
+
+export type ContentStatus = 'empty' | 'generating' | 'completed' | 'failed';
+
 export interface Lesson {
   id: string;
   title: string;
   description: string;
   lesson_type: 'lesson' | 'quiz';
   order: number;
-  content: Record<string, any>; // Flexible content as a JSON object
+  content: { components?: LessonComponent[] }; // Flexible content as a JSON object
+  content_status: ContentStatus;
 }
 
 export interface Unit {

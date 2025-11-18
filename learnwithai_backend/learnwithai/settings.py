@@ -159,7 +159,7 @@ REST_FRAMEWORK = {
 # Django-Q2 Configuration
 Q_CLUSTER = {
     'name': 'LearnWithAICluster',
-    'workers': 4, # Number of worker processes
+    'workers': 1, # Number of worker processes
     'recycle': 500,
     'timeout': 600, # 10-minute timeout for tasks
     'compress': True,
@@ -168,6 +168,7 @@ Q_CLUSTER = {
     'cpu_affinity': 1,
     'label': 'Django Q',
     'orm': 'default', # Use the default Django ORM
+    'retry': 601,
 }
 
 # Static files (CSS, JavaScript, Images)

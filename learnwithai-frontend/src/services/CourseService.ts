@@ -30,6 +30,14 @@ class CourseService {
   async deleteCourse(id: string): Promise<void> {
     await apiClient.delete(`${this.endpoint}${id}/`);
   }
+
+    async generateLessonContent(lessonId: string): Promise<{ status: string }> {
+    // Note: The endpoint path is constructed based on your URL configuration.
+    // /api/v1/courses/ + lessons/ + <id>/ + generate_content/
+    const response = await apiClient.post<{ status: string }>(`${this.endpoint}lessons/${lessonId}/generate_content/`);
+    return response.data;
+  }
+
 }
 
 export default new CourseService();

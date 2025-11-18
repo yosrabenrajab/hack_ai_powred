@@ -44,7 +44,9 @@ function App() {
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="assets" element={<AssetsPage />} />
           <Route path="profile" element={<ProfilePage />} />
-          <Route path="courses/:courseId" element={<CourseDetailPage />} />
+          <Route path="courses/:courseId" element={<CourseDetailPage />} >
+            <Route path="lessons/:lessonId" element={<CourseDetailPage />} />
+          </Route>
         </Route>
 
         {/* Optional: A catch-all route for 404s */}

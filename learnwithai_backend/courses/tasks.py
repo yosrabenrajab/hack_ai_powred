@@ -1,10 +1,14 @@
-from django_q.tasks import async_task, result
+from django_q.tasks import async_task, result, Chain
 from ai_integration.services import ai_provider
-from .models import Course, Unit, Lesson
 from profiles.models import Profile
+from .models import Course, Unit, Lesson
 
 
 def generate_course_units_task(course_id: str):
+    """
+    Task to generate the units for a newly created course.
+    This is the first task in the generation chain.
+    """
     try:
         course = Course.objects.get(id=course_id)
         profile = Profile.objects.get(user=course.owner)
@@ -12,17 +16,16 @@ def generate_course_units_task(course_id: str):
         course.status = Course.GenerationStatus.GENERATING_UNITS
         course.save()
 
-        # Call the AI provider to get unit data
+        print(f"Starting unit generation for course: {course.title} ({course_id})")
         units_data = ai_provider.generate_units(course, profile)
 
         if not units_data:
             raise ValueError("AI provider returned no units.")
 
-        # Create Unit objects in the database
+        print(f"AI returned {len(units_data)} units. Creating them in DB...")
         created_units = []
         for i, unit_data in enumerate(units_data):
-            # --- FIX STARTS HERE: Truncate data before saving ---
-            # Get the max_length from the model field itself to be robust (DRY)
+            # Truncate data defensively before saving
             title_max_length = Unit._meta.get_field("title").max_length
             desc_max_length = Unit._meta.get_field("description").max_length
 
@@ -35,36 +38,65 @@ def generate_course_units_task(course_id: str):
                 description=truncated_desc,
                 order=i + 1,
             )
-            # --- FIX ENDS HERE ---
             created_units.append(unit)
 
         course.status = Course.GenerationStatus.GENERATING_LESSONS
         course.save()
 
-        # Chain the next task for each created unit
-        for unit in created_units:
-            async_task("courses.tasks.generate_unit_lessons_task", course.id, unit.id)
+        # If units were created, build and execute a task chain for lessons
+        if created_units:
+            # Create a new Chain instance
+            chain_instance = Chain()
+
+            for unit in created_units:
+                # Add a task to generate lessons for each unit
+                chain_instance.append(
+                    "courses.tasks.generate_unit_lessons_task", course.id, unit.id
+                )
+
+            # Add the final task to mark the course as completed
+            chain_instance.append(
+                "courses.tasks.mark_course_as_completed_task", course.id
+            )
+
+            print(
+                f"Chaining {chain_instance.length()} tasks for lesson generation and completion."
+            )
+
+            # Run the chain
+            chain_instance.run()
+        else:
+            # If no units were created, just mark the course as completed directly
+            mark_course_as_completed_task(course.id)
 
     except Exception as e:
-        print(f"Error in generate_course_units_task for course {course_id}: {e}")
+        print(f"!!! ERROR in generate_course_units_task for course {course_id}: {e}")
         Course.objects.filter(id=course_id).update(
             status=Course.GenerationStatus.FAILED
         )
 
 
 def generate_unit_lessons_task(course_id: str, unit_id: str):
+    """
+    Task to generate lessons for a single unit.
+    This task is executed as part of a chain.
+    """
     try:
         course = Course.objects.get(id=course_id)
         unit = Unit.objects.get(id=unit_id)
         profile = Profile.objects.get(user=course.owner)
 
+        print(f"Starting lesson generation for unit: {unit.title} ({unit_id})")
         lessons_data = ai_provider.generate_lessons_for_unit(course, profile, unit)
 
         if not lessons_data:
             raise ValueError(f"AI provider returned no lessons for unit {unit_id}.")
 
+        print(
+            f"AI returned {len(lessons_data)} lessons for unit '{unit.title}'. Creating them in DB..."
+        )
         for i, lesson_data in enumerate(lessons_data):
-            # --- FIX STARTS HERE: Truncate data before saving ---
+            # Truncate data defensively before saving
             title_max_length = Lesson._meta.get_field("title").max_length
             desc_max_length = Lesson._meta.get_field("description").max_length
 
@@ -79,18 +111,69 @@ def generate_unit_lessons_task(course_id: str, unit_id: str):
                 description=truncated_desc,
                 order=i + 1,
             )
-            # --- FIX ENDS HERE ---
-
-        # Check if all units for this course have lessons now
-        # This is a simple check; a more robust system might use counters or signals
-        total_units = course.units.count()
-        units_with_lessons = course.units.exclude(lessons__isnull=True).count()
-        if total_units == units_with_lessons:
-            course.status = Course.GenerationStatus.COMPLETED
-            course.save()
 
     except Exception as e:
-        print(f"Error in generate_unit_lessons_task for unit {unit_id}: {e}")
+        print(f"!!! ERROR in generate_unit_lessons_task for unit {unit_id}: {e}")
+        # Mark the entire course as failed if one unit's lesson generation fails
         Course.objects.filter(id=course_id).update(
             status=Course.GenerationStatus.FAILED
         )
+        # Re-raise the exception to stop the chain from continuing
+        raise e
+
+
+def generate_lesson_content_task(lesson_id: str):
+    """
+    Task to generate the actual content (components) for a single lesson.
+    This is triggered on-demand from the frontend.
+    """
+    try:
+        lesson = Lesson.objects.select_related("unit__course__owner").get(id=lesson_id)
+
+        # Set status to GENERATING
+        lesson.content_status = Lesson.ContentStatus.GENERATING
+        lesson.save()
+
+        unit = lesson.unit
+        course = unit.course
+        profile = Profile.objects.get(user=course.owner)
+
+        print(f"Starting content generation for lesson: {lesson.title} ({lesson_id})")
+        content_components = ai_provider.generate_lesson_content(
+            course, profile, unit, lesson
+        )
+
+        if not content_components:
+            raise ValueError(f"AI provider returned no content for lesson {lesson_id}.")
+
+        print(
+            f"AI returned {len(content_components)} components for lesson '{lesson.title}'. Saving to DB."
+        )
+        lesson.content = {"components": content_components}
+        lesson.content_status = (
+            Lesson.ContentStatus.COMPLETED
+        )  # Set to COMPLETED on success
+        lesson.save()
+
+    except Exception as e:
+        print(f"!!! ERROR in generate_lesson_content_task for lesson {lesson_id}: {e}")
+        # Set to FAILED on error
+        Lesson.objects.filter(id=lesson_id).update(
+            content_status=Lesson.ContentStatus.FAILED
+        )
+
+
+def mark_course_as_completed_task(course_id: str):
+    """
+    Sets the course status to 'completed'.
+    This is the final task in the structure generation chain.
+    """
+    try:
+        course = Course.objects.get(id=course_id)
+        # Only mark as completed if it hasn't failed along the way
+        if course.status != Course.GenerationStatus.FAILED:
+            course.status = Course.GenerationStatus.COMPLETED
+            course.save()
+            print(f"Course {course_id} successfully marked as COMPLETED.")
+    except Course.DoesNotExist:
+        print(f"!!! ERROR: Could not find course {course_id} to mark as completed.")
