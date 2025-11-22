@@ -107,35 +107,56 @@ def get_lesson_generation_schema() -> dict:
     }
 
 
-def get_lesson_content_schema() -> dict:
-    """
-    Returns the JSON schema for generating an array of lesson components.
-    This schema is complex because it needs to define all possible component types.
-    """
-    # Define all component schemas based on the provided types
-    component_schemas = [
-        {"type": "object", "properties": {"type": {"const": "text"}, "text": {"type": "string"}}, "required": ["type", "text"]},
-        {"type": "object", "properties": {"type": {"const": "heading"}, "level": {"type": "integer", "enum": [1, 2, 3, 4]}, "text": {"type": "string"}}, "required": ["type", "level", "text"]},
-        {"type": "object", "properties": {"type": {"const": "code"}, "language": {"type": "string"}, "code": {"type": "string"}}, "required": ["type", "language", "code"]},
-        {"type": "object", "properties": {"type": {"const": "list"}, "ordered": {"type": "boolean"}, "items": {"type": "array", "items": {"type": "string"}}}, "required": ["type", "ordered", "items"]},
-        {"type": "object", "properties": {"type": {"const": "alert"}, "variant": {"enum": ["info", "warning", "error", "success"]}, "text": {"type": "string"}}, "required": ["type", "variant", "text"]},
-        # Add other component schemas here for a more robust generation...
-    ]
+from .components_registry import ComponentRegistry
 
+def get_lesson_plan_schema() -> dict:
+    """
+    Returns the JSON schema for the lesson plan (list of components).
+    Dynamically built from the ComponentRegistry.
+    """
+    supported_types = ComponentRegistry.get_supported_types()
+    
     return {
-        "name": "lesson_content_response",
+        "name": "lesson_plan_response",
         "strict": "true",
         "schema": {
             "type": "object",
             "properties": {
-                "content": {
+                "components": {
                     "type": "array",
-                    "description": "An array of content components that make up the lesson.",
+                    "description": "A list of components that form the lesson structure.",
                     "items": {
-                        "oneOf": component_schemas # Use oneOf to allow any of the defined component types
+                        "type": "object",
+                        "properties": {
+                            "type": {
+                                "type": "string",
+                                "enum": supported_types,
+                                "description": "The type of the component."
+                            },
+                            "description": {
+                                "type": "string",
+                                "description": "A brief description of what this specific component will contain (e.g., 'Introduction to the topic', 'Code example for loop')."
+                            }
+                        },
+                        "required": ["type", "description"]
                     }
                 }
             },
-            "required": ["content"]
+            "required": ["components"]
         }
+    }
+
+def get_component_content_schema(component_type: str) -> dict:
+    """
+    Returns the JSON schema for a specific component type.
+    """
+    component_def = ComponentRegistry.get(component_type)
+    if not component_def:
+        # Fallback or error handling
+        return {}
+        
+    return {
+        "name": f"{component_type}_content_response",
+        "strict": "true",
+        "schema": component_def.schema
     }

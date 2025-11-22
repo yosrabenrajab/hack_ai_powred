@@ -154,13 +154,30 @@ class LocalQwenProvider(AIGenerationProvider):
 
         return response_data.get("lessons", [])
 
-    def generate_lesson_content(self, course, profile, unit, lesson) -> list:
-        """Generates and returns a list of content components for a lesson."""
-        system_prompt, user_prompt = prompts.build_lesson_content_prompt(
+    def generate_lesson_plan(self, course, profile, unit, lesson) -> list:
+        """Generates and returns a list of component plans (type and description)."""
+        system_prompt, user_prompt = prompts.build_lesson_plan_prompt(
             course, profile, unit, lesson
         )
-        json_schema = schemas.get_lesson_content_schema()
+        json_schema = schemas.get_lesson_plan_schema()
 
         response_data = self._make_api_call(system_prompt, user_prompt, json_schema)
 
-        return response_data.get("content", [])
+        return response_data.get("components", [])
+
+    def generate_component_content(self, course, profile, unit, lesson, component_plan) -> dict:
+        """Generates content for a single component based on its plan."""
+        component_type = component_plan.get("type")
+        component_description = component_plan.get("description")
+        
+        system_prompt, user_prompt = prompts.build_component_content_prompt(
+            course, profile, unit, lesson, component_type, component_description
+        )
+        json_schema = schemas.get_component_content_schema(component_type)
+
+        content_data = self._make_api_call(system_prompt, user_prompt, json_schema)
+        
+        # Ensure the type is included in the result, as some schemas might not strictly enforce it in the output
+        content_data["type"] = component_type
+        return content_data
+

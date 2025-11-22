@@ -1,23 +1,30 @@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './ui/accordion';
 import { Button } from './ui/button';
 import type { Course } from '../types/course';
-import { BookText } from 'lucide-react';
+import { BookText, PanelLeftClose } from 'lucide-react';
 
 interface CourseSidebarProps {
   course: Course;
   selectedLessonId: string | null;
-  // --- FIX: Bring back the onLessonSelect callback ---
   onLessonSelect: (lessonId: string) => void;
+  onToggle: () => void;
 }
 
-export function CourseSidebar({ course, selectedLessonId, onLessonSelect }: CourseSidebarProps) {
-  const defaultOpenUnit = course.units.find(unit => 
+export function CourseSidebar({ course, selectedLessonId, onLessonSelect, onToggle }: CourseSidebarProps) {
+  const defaultOpenUnit = course.units.find(unit =>
     unit.lessons.some(lesson => lesson.id === selectedLessonId)
   )?.id;
 
   return (
     <div className="flex flex-col h-full">
-      {/* ... (Header with course title) */}
+      <div className="p-4 border-b flex items-center justify-between bg-card sticky top-0 z-10">
+        <h2 className="font-semibold text-lg truncate pr-2" title={course.title}>
+          {course.title}
+        </h2>
+        <Button variant="ghost" size="icon" onClick={onToggle} title="Collapse Sidebar">
+          <PanelLeftClose className="h-5 w-5" />
+        </Button>
+      </div>
       <div className="flex-1 overflow-y-auto">
         <Accordion type="single" collapsible defaultValue={defaultOpenUnit} className="w-full">
           {course.units.map((unit, index) => (

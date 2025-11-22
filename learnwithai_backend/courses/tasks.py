@@ -139,21 +139,46 @@ def generate_lesson_content_task(lesson_id: str):
         profile = Profile.objects.get(user=course.owner)
 
         print(f"Starting content generation for lesson: {lesson.title} ({lesson_id})")
-        content_components = ai_provider.generate_lesson_content(
-            course, profile, unit, lesson
-        )
-
-        if not content_components:
-            raise ValueError(f"AI provider returned no content for lesson {lesson_id}.")
-
-        print(
-            f"AI returned {len(content_components)} components for lesson '{lesson.title}'. Saving to DB."
-        )
-        lesson.content = {"components": content_components}
-        lesson.content_status = (
-            Lesson.ContentStatus.COMPLETED
-        )  # Set to COMPLETED on success
+        
+        # Step 1: Generate the plan (skeleton)
+        print(">>> Step 1: Generating Lesson Plan...")
+        lesson_plan = ai_provider.generate_lesson_plan(course, profile, unit, lesson)
+        
+        if not lesson_plan:
+             raise ValueError(f"AI provider returned no lesson plan for lesson {lesson_id}.")
+             
+        print(f"AI returned plan with {len(lesson_plan)} components. Starting component generation...")
+        
+        # Initialize content structure
+        lesson.content = {"components": []}
         lesson.save()
+        
+        # Step 2: Generate content for each component
+        for i, component_plan in enumerate(lesson_plan):
+            print(f">>> Step 2.{i+1}: Generating component '{component_plan.get('type')}'...")
+            
+            try:
+                component_content = ai_provider.generate_component_content(
+                    course, profile, unit, lesson, component_plan
+                )
+                
+                if component_content:
+                    # Append to existing components
+                    current_components = lesson.content.get("components", [])
+                    current_components.append(component_content)
+                    lesson.content = {"components": current_components}
+                    lesson.save() # Save incrementally
+                else:
+                    print(f"Warning: Failed to generate content for component {i+1}")
+                    
+            except Exception as comp_error:
+                print(f"Error generating component {i+1}: {comp_error}")
+                # Continue to next component even if one fails? 
+                # For now, let's continue to try to get as much as possible.
+
+        lesson.content_status = Lesson.ContentStatus.COMPLETED
+        lesson.save()
+        print(f"Lesson {lesson_id} content generation COMPLETED.")
 
     except Exception as e:
         print(f"!!! ERROR in generate_lesson_content_task for lesson {lesson_id}: {e}")

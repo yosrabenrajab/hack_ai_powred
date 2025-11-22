@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Loader2, AlertCircle, ArrowLeft, Wand2 } from 'lucide-react';
+import { Loader2, AlertCircle, ArrowLeft, Wand2, PanelLeftOpen } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { useCourse } from '@/hooks/useCourse';
@@ -15,8 +15,9 @@ export default function CourseDetailPage() {
 
     // 1. نستخرج refetch من الخطاف
     const { course, isLoading, error, refetch } = useCourse(courseId);
-    
+
     const [generationAttempts, setGenerationAttempts] = useState<Set<string>>(new Set());
+    const [isSidebarOpen, setIsSidebarOpen] = useState(true);
 
     const selectedLesson = useMemo(() => {
         if (!course || !lessonId) return null;
@@ -36,10 +37,10 @@ export default function CourseDetailPage() {
     useEffect(() => {
         // التحقق من أن الدرس موجود ولم يتم طلب توليده مسبقاً في هذه الجلسة
         if (selectedLesson && !generationAttempts.has(selectedLesson.id)) {
-            
+
             // التحقق من أن المحتوى غير موجود فعلياً
             const hasContent = selectedLesson.content?.components && selectedLesson.content.components.length > 0;
-            
+
             // التحقق من الحالة القادمة من السيرفر
             const isServerGenerating = selectedLesson.content_status === 'generating';
             const isServerCompleted = selectedLesson.content_status === 'completed';
@@ -47,16 +48,16 @@ export default function CourseDetailPage() {
             if (!hasContent && !isServerGenerating && !isServerCompleted) {
                 console.log(`🚀 Starting generation for: ${selectedLesson.title}`);
                 setGenerationAttempts(prev => new Set(prev).add(selectedLesson.id));
-                
+
                 // نستخدم دالة async داخلية للتحكم في التتابع
                 const startGeneration = async () => {
                     try {
                         await CourseService.generateLessonContent(selectedLesson.id);
                         toast.info("Content generation started...");
-                        
+
                         // 🔥 المفتاح السحري: اجبار الواجهة على جلب الحالة الجديدة "generating"
                         // هذا سيوقظ خطاف useCourse ليبدأ الـ Polling
-                        setTimeout(() => refetch(), 1000); 
+                        setTimeout(() => refetch(), 1000);
 
                     } catch (err: any) {
                         console.error("Generation failed:", err);
@@ -80,13 +81,13 @@ export default function CourseDetailPage() {
             navigate(`/courses/${courseId}/lessons/${newLessonId}`);
         }
     };
-    
+
     // UI Rendering Conditions
     // الحالة "Generating" تظهر إذا:
     // 1. السيرفر يقول إنها generating
     // 2. أو إذا كنا طلبنا التوليد محلياً وما زلنا ننتظر التحديث (generationAttempts has id) والمحتوى فارغ
-    const isLessonGenerating = 
-        (selectedLesson?.content_status === 'generating') || 
+    const isLessonGenerating =
+        (selectedLesson?.content_status === 'generating') ||
         (selectedLesson && generationAttempts.has(selectedLesson.id) && !selectedLesson.content?.components?.length);
 
     if (isLoading || (!lessonId && course)) {
@@ -96,7 +97,7 @@ export default function CourseDetailPage() {
             </div>
         );
     }
-    
+
     if (error || !course) {
         return (
             <div className="flex flex-col justify-center items-center h-screen text-destructive">
@@ -112,22 +113,36 @@ export default function CourseDetailPage() {
 
     return (
         <div className="flex h-screen bg-background overflow-hidden">
-            <aside className="w-1/4 min-w-[300px] max-w-[400px] border-r flex flex-col bg-card">
+            <aside
+                className={`${isSidebarOpen ? 'w-1/4 min-w-[300px] max-w-[400px]' : 'w-0'} border-r flex flex-col bg-card transition-all duration-300 ease-in-out overflow-hidden`}
+            >
                 <CourseSidebar
                     course={course}
                     selectedLessonId={lessonId || null}
                     onLessonSelect={handleLessonSelect}
+                    onToggle={() => setIsSidebarOpen(false)}
                 />
             </aside>
-            <main className="flex-1 overflow-y-auto p-8">
+            <main className="flex-1 overflow-y-auto p-8 relative">
+                {!isSidebarOpen && (
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="absolute top-4 left-4 z-20"
+                        onClick={() => setIsSidebarOpen(true)}
+                        title="Expand Sidebar"
+                    >
+                        <PanelLeftOpen className="h-5 w-5" />
+                    </Button>
+                )}
                 {selectedLesson ? (
                     <div className="max-w-4xl mx-auto">
                         <div className="mb-8 border-b pb-4">
                             <h1 className="text-3xl font-bold mb-2">{selectedLesson.title}</h1>
                             <p className="text-muted-foreground text-lg">{selectedLesson.description}</p>
                         </div>
-                        
-                        {isLessonGenerating ? (
+
+                        {isLessonGenerating && (!selectedLesson.content?.components || selectedLesson.content.components.length === 0) ? (
                             <div className="flex flex-col items-center justify-center text-center p-12 border-2 border-dashed rounded-xl bg-muted/30 animate-in fade-in duration-500">
                                 <div className="relative">
                                     <div className="absolute inset-0 bg-primary/20 blur-xl rounded-full animate-pulse"></div>
@@ -135,12 +150,20 @@ export default function CourseDetailPage() {
                                 </div>
                                 <h3 className="font-bold text-2xl mt-6 mb-2">Generating Lesson Content...</h3>
                                 <p className="text-muted-foreground max-w-md">
-                                    The AI is crafting this lesson for you. This usually takes about a minute. 
+                                    The AI is crafting this lesson for you. This usually takes about a minute.
                                     The page will update automatically when ready.
                                 </p>
                             </div>
                         ) : (
-                            <LessonContentRenderer components={selectedLesson.content?.components || []} />
+                            <>
+                                <LessonContentRenderer components={selectedLesson.content?.components || []} />
+                                {isLessonGenerating && (
+                                    <div className="flex items-center justify-center p-4 mt-4 space-x-2 text-muted-foreground animate-pulse">
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                        <span className="text-sm">Generating more content...</span>
+                                    </div>
+                                )}
+                            </>
                         )}
                     </div>
                 ) : (

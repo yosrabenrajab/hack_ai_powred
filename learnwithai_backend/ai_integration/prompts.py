@@ -44,13 +44,24 @@ def build_lesson_generation_prompt(course, profile, unit) -> tuple[str, str]:
     )
     return system_prompt, user_prompt
 
-def build_lesson_content_prompt(course, profile, unit, lesson) -> tuple[str, str]:
-    """Builds prompts for generating the content components of a lesson."""
+from .components_registry import ComponentRegistry
+
+def build_lesson_plan_prompt(course, profile, unit, lesson) -> tuple[str, str]:
+    """Builds prompts for generating the lesson plan (list of components)."""
+    
+    # Dynamically build the list of supported components
+    components_info = []
+    for comp in ComponentRegistry.get_all():
+        components_info.append(f"- {comp.type}: {comp.description}")
+    components_str = "\n".join(components_info)
+
     system_prompt = (
-        "You are an expert curriculum developer. Your task is to generate the instructional content for a specific lesson. "
-        "The content should be broken down into a series of logical components (like headings, text blocks, code examples, etc.). "
-        "Create a rich, engaging, and easy-to-understand lesson. "
-        "Respond ONLY with the JSON object that matches the provided schema."
+        "You are an expert curriculum developer. Your task is to plan the structure of a specific lesson by creating a list of components. "
+        "Do NOT generate the actual content yet, just the type of component and a brief description of what it should contain. "
+        "Create a logical flow that engages the learner.\n\n"
+        "Supported Components:\n"
+        f"{components_str}\n\n"
+        "Respond ONLY with the JSON object containing the list of components."
     )
     
     course_details = format_model_instance_for_prompt(course, "Course")
@@ -59,10 +70,34 @@ def build_lesson_content_prompt(course, profile, unit, lesson) -> tuple[str, str
     lesson_details = f"--- Current Lesson to Generate ---\n- Title: {lesson.title}\n- Description: {lesson.description}"
     
     user_prompt = (
-        f"Generate the content for the following lesson, keeping the overall course and user profile in mind.\n\n"
+        f"Plan the components for the following lesson.\n\n"
         f"{course_details}\n\n"
         f"{profile_details}\n\n"
         f"{unit_details}\n\n"
         f"{lesson_details}"
+    )
+    return system_prompt, user_prompt
+
+def build_component_content_prompt(course, profile, unit, lesson, component_type, component_description) -> tuple[str, str]:
+    """Builds prompts for generating the content of a single component."""
+    
+    component_def = ComponentRegistry.get(component_type)
+    specific_rules = component_def.prompt_rules if component_def else ""
+
+    system_prompt = (
+        f"You are an expert content creator. Your task is to generate the content for a specific '{component_type}' component of a lesson. "
+        f"Description of this component: {component_description}\n"
+        f"Rules for this component type: {specific_rules}\n"
+        "Respond ONLY with the JSON object matching the component's schema."
+    )
+    
+    course_details = format_model_instance_for_prompt(course, "Course")
+    # profile_details = format_model_instance_for_prompt(profile, "User Profile") # Maybe less relevant for single component, but good for context
+    lesson_context = f"--- Lesson Context ---\nCourse: {course.title}\nUnit: {unit.title}\nLesson: {lesson.title}\nLesson Description: {lesson.description}"
+    
+    user_prompt = (
+        f"Generate the content for this '{component_type}' component.\n\n"
+        f"{lesson_context}\n\n"
+        f"Component Description: {component_description}"
     )
     return system_prompt, user_prompt

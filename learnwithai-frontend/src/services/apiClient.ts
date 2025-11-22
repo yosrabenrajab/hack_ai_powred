@@ -6,7 +6,27 @@ const apiClient = axios.create({
     headers: { 'Content-Type': 'application/json' },
 });
 
-// Request interceptor (يبقى كما هو)
+// Add a flag to track if we're already trying to refresh the token
+let isRefreshing = false;
+// Queue to hold failed requests while we refresh the token
+let failedQueue: Array<{
+    resolve: (token: string) => void;
+    reject: (error: any) => void;
+}> = [];
+
+// Process the queue of failed requests
+const processQueue = (error: any, token: string | null = null) => {
+    failedQueue.forEach(prom => {
+        if (error) {
+            prom.reject(error);
+        } else {
+            prom.resolve(token!);
+        }
+    });
+    failedQueue = [];
+};
+
+// Request interceptor
 apiClient.interceptors.request.use(
     (config) => {
         const storedTokens = localStorage.getItem('userTokens');
@@ -21,33 +41,24 @@ apiClient.interceptors.request.use(
     (error) => Promise.reject(error)
 );
 
-// <<<--- Response interceptor for token refresh --->>>
-let isRefreshing = false;
-let failedQueue: { resolve: (value: unknown) => void; reject: (reason?: any) => void; }[] = [];
-
-const processQueue = (error: any, token: string | null = null) => {
-    failedQueue.forEach(prom => {
-        if (error) {
-            prom.reject(error);
-        } else {
-            prom.resolve(token);
-        }
-    });
-    failedQueue = [];
-};
-
+// Response interceptor
 apiClient.interceptors.response.use(
     response => response,
     async (error) => {
         const originalRequest = error.config;
+        
+        // Only handle 401 errors and not retry the same request multiple times
         if (error.response?.status === 401 && !originalRequest._retry) {
             if (isRefreshing) {
-                return new Promise(function(resolve, reject) {
+                // If we're already refreshing the token, queue the request
+                return new Promise((resolve, reject) => {
                     failedQueue.push({ resolve, reject });
-                }).then(token => {
-                    originalRequest.headers['Authorization'] = 'Bearer ' + token;
+                })
+                .then((token) => {
+                    originalRequest.headers.Authorization = `Bearer ${token}`;
                     return apiClient(originalRequest);
-                }).catch(err => {
+                })
+                .catch(err => {
                     return Promise.reject(err);
                 });
             }
@@ -56,32 +67,55 @@ apiClient.interceptors.response.use(
             isRefreshing = true;
 
             const storedTokens = localStorage.getItem('userTokens');
-            if (!storedTokens) return Promise.reject(error);
+            if (!storedTokens) {
+                // No tokens available, redirect to login
+                window.location.href = '/login';
+                return Promise.reject(error);
+            }
 
             const tokens: AuthResponse = JSON.parse(storedTokens);
             const refreshToken = tokens.refresh;
 
+            if (!refreshToken) {
+                // No refresh token available, redirect to login
+                window.location.href = '/login';
+                return Promise.reject(error);
+            }
+
             try {
-                const rs = await axios.post(`${apiClient.defaults.baseURL}token/refresh/`, {
-                    refresh: refreshToken,
-                });
-                const { access } = rs.data;
+                // Try to refresh the token
+                const response = await axios.post(
+                    `${apiClient.defaults.baseURL}token/refresh/`,
+                    { refresh: refreshToken }
+                );
+
+                const { access } = response.data;
                 const newTokens = { ...tokens, access };
+                
+                // Update stored tokens
                 localStorage.setItem('userTokens', JSON.stringify(newTokens));
+                
+                // Update the default authorization header
                 apiClient.defaults.headers.common['Authorization'] = `Bearer ${access}`;
-                originalRequest.headers['Authorization'] = `Bearer ${access}`;
+                originalRequest.headers.Authorization = `Bearer ${access}`;
+                
+                // Process any queued requests
                 processQueue(null, access);
+                
+                // Retry the original request
                 return apiClient(originalRequest);
-            } catch (_error) {
-                processQueue(_error, null);
-                // Here we should probably log the user out
+            } catch (refreshError) {
+                // If refresh fails, clear tokens and redirect to login
                 localStorage.removeItem('userTokens');
                 window.location.href = '/login';
-                return Promise.reject(_error);
+                processQueue(refreshError, '');
+                return Promise.reject(refreshError);
             } finally {
                 isRefreshing = false;
             }
         }
+
+        // For other errors, just reject
         return Promise.reject(error);
     }
 );
