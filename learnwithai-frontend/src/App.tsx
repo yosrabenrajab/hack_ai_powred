@@ -23,16 +23,16 @@ function App() {
   if (isLoading) {
     return <div className="dark min-h-screen flex items-center justify-center">Loading...</div>;
   }
-  
+
   return (
     <Router>
       <Routes>
         <Route path="/login" element={!user ? <LoginPage /> : <Navigate to="/dashboard" />} />
         <Route path="/register" element={!user ? <RegisterPage /> : <Navigate to="/dashboard" />} />
-        
+
         {/* --- REVISED PROTECTED ROUTES STRUCTURE --- */}
-        <Route 
-          path="/" 
+        <Route
+          path="/"
           element={
             <ProtectedRoute>
               <AppLayout />
@@ -44,9 +44,8 @@ function App() {
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="assets" element={<AssetsPage />} />
           <Route path="profile" element={<ProfilePage />} />
-          <Route path="courses/:courseId" element={<CourseDetailPage />} >
-            <Route path="lessons/:lessonId" element={<CourseDetailPage />} />
-          </Route>
+          <Route path="courses/:courseId" element={<CourseDetailPage />} />
+          <Route path="courses/:courseId/lessons/:lessonId" element={<CourseDetailPage />} />
         </Route>
 
         {/* Optional: A catch-all route for 404s */}

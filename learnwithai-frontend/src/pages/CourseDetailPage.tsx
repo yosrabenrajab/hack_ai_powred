@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Loader2, AlertCircle, ArrowLeft, Wand2, PanelLeftOpen } from 'lucide-react';
 import { toast } from 'sonner';
@@ -15,6 +15,12 @@ export default function CourseDetailPage() {
 
     // 1. نستخرج refetch من الخطاف
     const { course, isLoading, error, refetch } = useCourse(courseId);
+
+    // استخدام ref لتخزين refetch لتجنب إعادة تشغيل useEffect عند تغيير المرجع
+    const refetchRef = useRef(refetch);
+    useEffect(() => {
+        refetchRef.current = refetch;
+    }, [refetch]);
 
     const [generationAttempts, setGenerationAttempts] = useState<Set<string>>(new Set());
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -57,7 +63,7 @@ export default function CourseDetailPage() {
 
                         // 🔥 المفتاح السحري: اجبار الواجهة على جلب الحالة الجديدة "generating"
                         // هذا سيوقظ خطاف useCourse ليبدأ الـ Polling
-                        setTimeout(() => refetch(), 1000);
+                        setTimeout(() => refetchRef.current(), 1000);
 
                     } catch (err: any) {
                         console.error("Generation failed:", err);
@@ -74,7 +80,7 @@ export default function CourseDetailPage() {
                 startGeneration();
             }
         }
-    }, [selectedLesson, generationAttempts, refetch]); // أضفنا refetch للمصفوفة
+    }, [selectedLesson, generationAttempts]); // أزلنا refetch من المصفوفة لتجنب الحلقة اللانهائية
 
     const handleLessonSelect = (newLessonId: string) => {
         if (newLessonId !== lessonId) {
