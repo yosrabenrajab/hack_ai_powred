@@ -47,6 +47,11 @@ class Course(models.Model):
         blank=True
     )
     user_notes = models.TextField(blank=True, help_text="Free-form notes from the user for the AI.")
+    language = models.CharField(
+        max_length=10,
+        default='en',
+        help_text='Language code (e.g., "en", "ar") for content direction'
+    )
     # --- NEW FIELDS END HERE ---
 
     objectives = models.JSONField(default=list)

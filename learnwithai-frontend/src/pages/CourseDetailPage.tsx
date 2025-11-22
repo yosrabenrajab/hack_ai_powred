@@ -123,12 +123,12 @@ export default function CourseDetailPage() {
                     onToggle={() => setIsSidebarOpen(false)}
                 />
             </aside>
-            <main className="flex-1 overflow-y-auto p-8 relative">
+            <main className="flex-1 overflow-y-auto p-8 relative" dir={course.language === 'ar' ? 'rtl' : 'ltr'}>
                 {!isSidebarOpen && (
                     <Button
                         variant="ghost"
                         size="icon"
-                        className="absolute top-4 left-4 z-20"
+                        className="absolute top-4 left-4 z-20 ltr:left-4 rtl:right-4"
                         onClick={() => setIsSidebarOpen(true)}
                         title="Expand Sidebar"
                     >
@@ -148,19 +148,16 @@ export default function CourseDetailPage() {
                                     <div className="absolute inset-0 bg-primary/20 blur-xl rounded-full animate-pulse"></div>
                                     <Wand2 className="h-16 w-16 text-primary relative z-10 animate-bounce" />
                                 </div>
-                                <h3 className="font-bold text-2xl mt-6 mb-2">Generating Lesson Content...</h3>
-                                <p className="text-muted-foreground max-w-md">
-                                    The AI is crafting this lesson for you. This usually takes about a minute.
-                                    The page will update automatically when ready.
-                                </p>
+                                <p className="mt-6 text-xl font-semibold text-foreground">Generating content...</p>
+                                <p className="mt-2 text-sm text-muted-foreground">This could take a minute or two.</p>
                             </div>
                         ) : (
                             <>
                                 <LessonContentRenderer components={selectedLesson.content?.components || []} />
                                 {isLessonGenerating && (
-                                    <div className="flex items-center justify-center p-4 mt-4 space-x-2 text-muted-foreground animate-pulse">
-                                        <Loader2 className="h-4 w-4 animate-spin" />
-                                        <span className="text-sm">Generating more content...</span>
+                                    <div className="mt-8 flex items-center justify-center p-4 bg-muted/50 rounded-lg border-2 border-dashed animate-pulse">
+                                        <Loader2 className="mr-2 h-5 w-5 animate-spin text-primary" />
+                                        <span className="text-sm text-muted-foreground font-medium">Generating more content...</span>
                                     </div>
                                 )}
                             </>

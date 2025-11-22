@@ -46,6 +46,7 @@ export interface Course {
   restrictions: Restrictions;
   difficulty: DifficultyLevel;
   user_notes: string;
+  language: string;
   status: GenerationStatus;
   objectives: string[];
   owner_username: string;

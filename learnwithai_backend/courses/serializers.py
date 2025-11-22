@@ -49,6 +49,7 @@ class CourseSerializer(serializers.ModelSerializer):
             "restrictions",
             "difficulty",
             "user_notes",
+            "language",
             "assets",
             "units",
             "status",
