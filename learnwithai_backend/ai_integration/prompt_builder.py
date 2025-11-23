@@ -53,3 +53,36 @@ def format_model_instance_for_prompt(
     if len(parts) > 1:
         return "\n".join(parts)
     return ""  # Return empty string if no data was formatted
+
+
+def format_style_rules(profile) -> str:
+    """
+    Format user's AI style rules for injection into system prompt.
+    
+    Converts the list of style rules from user feedback into a formatted
+    section that can be injected into the system prompt.
+    
+    Args:
+        profile: User's Profile instance with ai_style_rules field
+        
+    Returns:
+        Formatted string with style guidelines, or empty string if no rules
+    """
+    if not profile or not profile.ai_style_rules:
+        return ""
+    
+    rules = profile.ai_style_rules
+    if not rules:
+        return ""
+    
+    # Format rules as numbered list
+    formatted_rules = []
+    for i, rule in enumerate(rules, 1):
+        formatted_rules.append(f"{i}. {rule}")
+    
+    rules_text = "\n".join(formatted_rules)
+    
+    return f"""--- CRITICAL STYLE GUIDELINES ---
+Based on user feedback, you MUST follow these rules:
+{rules_text}
+--- END STYLE GUIDELINES ---"""

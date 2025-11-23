@@ -20,9 +20,12 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 
 import type { LessonComponent } from '../types/lessonComponents';
+import { InteractiveComponentWrapper } from './lesson/InteractiveComponentWrapper';
 
 interface LessonContentRendererProps {
     components: LessonComponent[];
+    lessonId?: string;
+    onContentUpdate?: () => void; // Callback when content is updated
 }
 
 // --- Helper Components ---
@@ -65,7 +68,7 @@ const HeadingComponent = ({ level, text }: { level: 1 | 2 | 3 | 4; text: string 
 
 // --- Main Renderer ---
 
-export function LessonContentRenderer({ components }: LessonContentRendererProps) {
+export function LessonContentRenderer({ components, lessonId, onContentUpdate }: LessonContentRendererProps) {
     if (!components || components.length === 0) {
         return (
             <div className="p-12 text-center border-2 border-dashed rounded-xl bg-muted/30">
@@ -74,20 +77,30 @@ export function LessonContentRenderer({ components }: LessonContentRendererProps
         );
     }
 
+    // Guard: lessonId is required for interactive features
+    if (!lessonId) {
+        console.warn('LessonContentRenderer: lessonId is required for interactive features');
+    }
+
     return (
         <div className="space-y-6 text-foreground pb-20 w-full max-w-full break-words">
             {components.map((component, index) => {
                 const key = `${component.type}-${index}`;
+                const componentId = `${lessonId}-${component.type}-${index}`;
 
+                // Render the component content
+                let componentContent;
                 switch (component.type) {
                     case 'text':
-                        return <MarkdownText key={key} text={component.text} />;
+                        componentContent = <MarkdownText key={key} text={component.text} />;
+                        break;
 
                     case 'heading':
-                        return <HeadingComponent key={key} level={component.level} text={component.text} />;
+                        componentContent = <HeadingComponent key={key} level={component.level} text={component.text} />;
+                        break;
 
                     case 'quote':
-                        return (
+                        componentContent = (
                             <blockquote key={key} className="mt-6 border-s-4 border-primary ps-6 italic text-muted-foreground">
                                 <div className="flex gap-2">
                                     <QuoteIcon className="h-6 w-6 text-primary/40 flex-shrink-0" />
@@ -98,9 +111,10 @@ export function LessonContentRenderer({ components }: LessonContentRendererProps
                                 </div>
                             </blockquote>
                         );
+                        break;
 
                     case 'code':
-                        return (
+                        componentContent = (
                             <div key={key} className="my-6 rounded-lg overflow-hidden border bg-zinc-950 text-zinc-50 w-full max-w-full shadow-sm" dir="ltr">
                                 <div className="px-4 py-2 bg-zinc-900 text-xs text-zinc-400 uppercase select-none flex items-center gap-2 border-b border-zinc-800">
                                     <Terminal className="h-3 w-3" />
@@ -113,9 +127,10 @@ export function LessonContentRenderer({ components }: LessonContentRendererProps
                                 </div>
                             </div>
                         );
+                        break;
 
                     case 'image':
-                        return (
+                        componentContent = (
                             <figure key={key} className="my-8">
                                 <img
                                     src={component.url}
@@ -130,9 +145,10 @@ export function LessonContentRenderer({ components }: LessonContentRendererProps
                                 )}
                             </figure>
                         );
+                        break;
 
                     case 'video':
-                        return (
+                        componentContent = (
                             <div key={key} className="my-8 aspect-video rounded-lg overflow-hidden border bg-muted">
                                 <iframe
                                     src={component.url.replace('watch?v=', 'embed/')}
@@ -142,9 +158,10 @@ export function LessonContentRenderer({ components }: LessonContentRendererProps
                                 />
                             </div>
                         );
+                        break;
 
                     case 'audio':
-                        return (
+                        componentContent = (
                             <div key={key} className="my-6 p-4 rounded-lg border bg-muted/50 flex items-center gap-4">
                                 <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
                                     <Mic className="h-5 w-5 text-primary" />
@@ -152,10 +169,11 @@ export function LessonContentRenderer({ components }: LessonContentRendererProps
                                 <audio controls src={component.url} className="w-full" />
                             </div>
                         );
+                        break;
 
                     case 'list':
                         const ListTag = component.ordered ? 'ol' : 'ul';
-                        return (
+                        componentContent = (
                             <ListTag key={key} className={`my-4 space-y-2 w-full max-w-full`}>
                                 {component.items.map((item: string, i: number) => (
                                     <li key={i} className="flex items-start gap-3 text-base text-foreground break-words">
@@ -169,9 +187,10 @@ export function LessonContentRenderer({ components }: LessonContentRendererProps
                                 ))}
                             </ListTag>
                         );
+                        break;
 
                     case 'table':
-                        return (
+                        componentContent = (
                             <div key={key} className="my-6 rounded-lg border overflow-hidden">
                                 <Table>
                                     <TableHeader>
@@ -195,6 +214,7 @@ export function LessonContentRenderer({ components }: LessonContentRendererProps
                                 </Table>
                             </div>
                         );
+                        break;
 
                     case 'alert':
                         const alertStyles = {
@@ -210,7 +230,7 @@ export function LessonContentRenderer({ components }: LessonContentRendererProps
                             success: CheckCircle2
                         }[component.variant] || Info;
 
-                        return (
+                        componentContent = (
                             <div key={key} className={`p-4 my-6 border-s-4 rounded-e-lg flex gap-3 ${alertStyles[component.variant] || alertStyles.info} w-full max-w-full`}>
                                 <AlertIcon className="h-5 w-5 flex-shrink-0 mt-0.5" />
                                 <div className="text-sm font-medium break-words flex-1">
@@ -218,12 +238,14 @@ export function LessonContentRenderer({ components }: LessonContentRendererProps
                                 </div>
                             </div>
                         );
+                        break;
 
                     case 'divider':
-                        return <hr key={key} className="my-8 border-t border-border" />;
+                        componentContent = <hr key={key} className="my-8 border-t border-border" />;
+                        break;
 
                     case 'question_mcq':
-                        return (
+                        componentContent = (
                             <div key={key} className="my-8 p-6 rounded-xl border bg-card shadow-sm">
                                 <div className="flex items-center gap-2 mb-4 text-primary font-semibold">
                                     <HelpCircle className="h-5 w-5" />
@@ -240,9 +262,10 @@ export function LessonContentRenderer({ components }: LessonContentRendererProps
                                 </RadioGroup>
                             </div>
                         );
+                        break;
 
                     case 'question_truefalse':
-                        return (
+                        componentContent = (
                             <div key={key} className="my-8 p-6 rounded-xl border bg-card shadow-sm">
                                 <div className="flex items-center gap-2 mb-4 text-primary font-semibold">
                                     <CheckSquare className="h-5 w-5" />
@@ -261,9 +284,10 @@ export function LessonContentRenderer({ components }: LessonContentRendererProps
                                 </RadioGroup>
                             </div>
                         );
+                        break;
 
                     case 'question_open':
-                        return (
+                        componentContent = (
                             <div key={key} className="my-8 p-6 rounded-xl border bg-card shadow-sm">
                                 <div className="flex items-center gap-2 mb-4 text-primary font-semibold">
                                     <HelpCircle className="h-5 w-5" />
@@ -273,9 +297,10 @@ export function LessonContentRenderer({ components }: LessonContentRendererProps
                                 <Input placeholder="Type your answer here..." className="mt-2" dir="auto" />
                             </div>
                         );
+                        break;
 
                     case 'input_text':
-                        return (
+                        componentContent = (
                             <div key={key} className="my-4">
                                 <div className="flex items-center gap-2 mb-2 text-sm text-muted-foreground">
                                     <Type className="h-4 w-4" />
@@ -284,9 +309,10 @@ export function LessonContentRenderer({ components }: LessonContentRendererProps
                                 <Input placeholder={component.placeholder || "Enter text..."} dir="auto" />
                             </div>
                         );
+                        break;
 
                     case 'input_number':
-                        return (
+                        componentContent = (
                             <div key={key} className="my-4">
                                 <div className="flex items-center gap-2 mb-2 text-sm text-muted-foreground">
                                     <Hash className="h-4 w-4" />
@@ -295,9 +321,10 @@ export function LessonContentRenderer({ components }: LessonContentRendererProps
                                 <Input type="number" min={component.min} max={component.max} placeholder="Enter number..." dir="auto" />
                             </div>
                         );
+                        break;
 
                     case 'input_code':
-                        return (
+                        componentContent = (
                             <div key={key} className="my-4">
                                 <div className="flex items-center gap-2 mb-2 text-sm text-muted-foreground">
                                     <Code className="h-4 w-4" />
@@ -310,9 +337,10 @@ export function LessonContentRenderer({ components }: LessonContentRendererProps
                                 />
                             </div>
                         );
+                        break;
 
                     case 'exercise':
-                        return (
+                        componentContent = (
                             <div key={key} className="my-8 p-6 rounded-xl border-2 border-primary/20 bg-primary/5 shadow-sm">
                                 <div className="flex items-center gap-2 mb-4 text-primary font-bold text-lg">
                                     <BookOpen className="h-6 w-6" />
@@ -321,9 +349,10 @@ export function LessonContentRenderer({ components }: LessonContentRendererProps
                                 <MarkdownText text={component.prompt} className="[&>p]:mb-0" />
                             </div>
                         );
+                        break;
 
                     case 'example':
-                        return (
+                        componentContent = (
                             <div key={key} className="my-8 p-6 rounded-xl border bg-muted/50 shadow-sm">
                                 <div className="flex items-center gap-2 mb-4 text-muted-foreground font-semibold">
                                     <Lightbulb className="h-5 w-5 text-yellow-500" />
@@ -332,9 +361,10 @@ export function LessonContentRenderer({ components }: LessonContentRendererProps
                                 <MarkdownText text={component.text} className="[&>p]:mb-0" />
                             </div>
                         );
+                        break;
 
                     case 'stepper':
-                        return (
+                        componentContent = (
                             <div key={key} className="my-8">
                                 <div className="flex items-center gap-2 mb-6 text-primary font-semibold">
                                     <Layers className="h-5 w-5" />
@@ -353,9 +383,10 @@ export function LessonContentRenderer({ components }: LessonContentRendererProps
                                 </div>
                             </div>
                         );
+                        break;
 
                     case 'link':
-                        return (
+                        componentContent = (
                             <a
                                 key={key}
                                 href={component.url}
@@ -367,9 +398,10 @@ export function LessonContentRenderer({ components }: LessonContentRendererProps
                                 {component.text}
                             </a>
                         );
+                        break;
 
                     case 'embed':
-                        return (
+                        componentContent = (
                             <div key={key} className="my-8 aspect-video rounded-lg overflow-hidden border bg-muted">
                                 <iframe
                                     src={component.url}
@@ -379,10 +411,31 @@ export function LessonContentRenderer({ components }: LessonContentRendererProps
                                 />
                             </div>
                         );
+                        break;
 
                     default:
                         return null;
                 }
+
+                // Wrap with InteractiveComponentWrapper for interactive features (only if lessonId exists)
+                if (lessonId) {
+                    return (
+                        <InteractiveComponentWrapper
+                            key={key}
+                            componentId={componentId}
+                            componentIndex={index}
+                            componentType={component.type}
+                            componentContent={component}
+                            lessonId={lessonId}
+                            onContentUpdate={onContentUpdate}
+                        >
+                            {componentContent}
+                        </InteractiveComponentWrapper>
+                    );
+                }
+
+                // Fallback: render without wrapper if no lessonId
+                return <div key={key}>{componentContent}</div>;
             })}
         </div>
     );

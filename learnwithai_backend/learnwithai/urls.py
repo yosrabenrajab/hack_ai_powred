@@ -25,6 +25,10 @@ urlpatterns = [
         path('profiles/', include('profiles.urls')),
         # Courses app endpoints
         path('courses/', include('courses.urls')),
+        # AI Integration endpoints
+        path('ai/', include('ai_integration.urls')),
+        # Reviews endpoints (NEW)
+        path('reviews/', include('reviews.urls')),
     ])),
 ]
 

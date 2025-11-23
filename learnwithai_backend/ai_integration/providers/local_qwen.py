@@ -181,3 +181,73 @@ class LocalQwenProvider(AIGenerationProvider):
         content_data["type"] = component_type
         return content_data
 
+    def generate_content(self, messages: list) -> dict:
+        """
+        Generate content from a list of messages (for tools and chat).
+        
+        Args:
+            messages: List of message dicts with 'role' and 'content' keys
+            
+        Returns:
+            Dict with 'content' key containing the AI response
+        """
+        api_url = settings.LOCAL_AI_API_URL
+        model_name = settings.LOCAL_AI_MODEL_NAME
+
+        payload = {
+            "model": model_name,
+            "messages": messages,
+            "temperature": 0.7,
+        }
+
+        try:
+            response = requests.post(api_url, json=payload, timeout=300)
+            response.raise_for_status()
+            response_json = response.json()
+
+            if "choices" not in response_json or not response_json["choices"]:
+                print("[AI Provider Error]: Unexpected response structure")
+                return {"content": "I apologize, but I encountered an error generating a response."}
+
+            message = response_json["choices"][0].get("message", {})
+            content = message.get("content", "")
+
+            # Clean up the content - remove <think> tags and markdown code blocks
+            content = self._clean_response_content(content)
+
+            return {"content": content}
+
+        except Exception as e:
+            print(f"[AI Provider Error]: {str(e)}")
+            return {"content": "I apologize, but I encountered an error. Please try again."}
+
+    def _clean_response_content(self, content: str) -> str:
+        """
+        Clean AI response content by removing unwanted tags and formatting.
+        
+        Args:
+            content: Raw content from AI
+            
+        Returns:
+            Cleaned content
+        """
+        import re
+        
+        # Remove <think>...</think> tags and their content
+        content = re.sub(r'<think>.*?</think>', '', content, flags=re.DOTALL)
+        
+        # Remove markdown code blocks (```json ... ```)
+        if content.strip().startswith("```json"):
+            content = content.strip()[7:].strip()  # Remove leading ```json
+            if content.endswith("```"):
+                content = content[:-3].strip()  # Remove trailing ```
+        elif content.strip().startswith("```"):
+            content = content.strip()[3:].strip()  # Remove leading ```
+            if content.endswith("```"):
+                content = content[:-3].strip()  # Remove trailing ```
+        
+        # Remove extra whitespace
+        content = content.strip()
+        
+        return content
+

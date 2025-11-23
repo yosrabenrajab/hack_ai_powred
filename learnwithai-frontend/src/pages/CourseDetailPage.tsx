@@ -8,6 +8,9 @@ import CourseService from '../services/CourseService';
 import { CourseSidebar } from '../components/CourseSidebar';
 import { Button } from '../components/ui/button';
 import { LessonContentRenderer } from '../components/LessonContentRenderer';
+// --- NEW IMPORTS ---
+import { ChatWidget } from '../components/chat/ChatWidget';
+import { LessonFeedback } from '../components/lesson/LessonFeedback';
 
 export default function CourseDetailPage() {
     const { courseId, lessonId } = useParams<{ courseId: string; lessonId?: string }>();
@@ -96,6 +99,10 @@ export default function CourseDetailPage() {
         (selectedLesson?.content_status === 'generating') ||
         (selectedLesson && generationAttempts.has(selectedLesson.id) && !selectedLesson.content?.components?.length);
 
+    // Helper to check if content is fully loaded/ready for interaction
+    const isContentReady = selectedLesson?.content_status === 'completed' ||
+        (selectedLesson?.content?.components && selectedLesson.content.components.length > 0);
+
     if (isLoading || (!lessonId && course)) {
         return (
             <div className="flex justify-center items-center h-screen">
@@ -119,6 +126,9 @@ export default function CourseDetailPage() {
 
     return (
         <div className="flex h-screen bg-background overflow-hidden">
+            {/* --- Chat Widget Added Here (Global to the page) --- */}
+            {selectedLesson && <ChatWidget lessonId={selectedLesson.id} />}
+
             <aside
                 className={`${isSidebarOpen ? 'w-1/4 min-w-[300px] max-w-[400px]' : 'w-0'} border-r flex flex-col bg-card transition-all duration-300 ease-in-out overflow-hidden`}
             >
@@ -142,7 +152,7 @@ export default function CourseDetailPage() {
                     </Button>
                 )}
                 {selectedLesson ? (
-                    <div className="max-w-4xl mx-auto">
+                    <div className="max-w-4xl mx-auto pb-24"> {/* Added padding-bottom for chat widget space */}
                         <div className="mb-8 border-b pb-4">
                             <h1 className="text-3xl font-bold mb-2">{selectedLesson.title}</h1>
                             <p className="text-muted-foreground text-lg">{selectedLesson.description}</p>
@@ -159,11 +169,24 @@ export default function CourseDetailPage() {
                             </div>
                         ) : (
                             <>
-                                <LessonContentRenderer components={selectedLesson.content?.components || []} />
+                                {/* Render Content */}
+                                <LessonContentRenderer
+                                    components={selectedLesson.content?.components || []}
+                                    lessonId={selectedLesson.id}
+                                    onContentUpdate={() => refetch()}
+                                />
+
                                 {isLessonGenerating && (
                                     <div className="mt-8 flex items-center justify-center p-4 bg-muted/50 rounded-lg border-2 border-dashed animate-pulse">
                                         <Loader2 className="mr-2 h-5 w-5 animate-spin text-primary" />
                                         <span className="text-sm text-muted-foreground font-medium">Generating more content...</span>
+                                    </div>
+                                )}
+
+                                {/* --- Lesson Feedback Added Here --- */}
+                                {isContentReady && !isLessonGenerating && (
+                                    <div className="mt-12 pt-8 border-t">
+                                        <LessonFeedback lessonId={selectedLesson.id} />
                                     </div>
                                 )}
                             </>

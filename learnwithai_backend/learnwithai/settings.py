@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     "profiles.apps.ProfilesConfig",
     "courses.apps.CoursesConfig",
     "ai_integration.apps.AiIntegrationConfig",
+    "reviews.apps.ReviewsConfig",
 ]
 
 MIDDLEWARE = [
@@ -186,3 +187,11 @@ MEDIA_ROOT = BASE_DIR / 'media'
 AI_PROVIDER = 'ai_integration.providers.local_qwen.LocalQwenProvider' # Default provider
 LOCAL_AI_API_URL = 'http://127.0.0.1:1234/v1/chat/completions'
 LOCAL_AI_MODEL_NAME = 'qwen3-1.7b'
+
+# AI Model Configuration and Limits
+AI_CONFIG = {
+    'MODEL_NAME': 'qwen2.5-7b',  # Current model in use
+    'CONTEXT_WINDOW_LIMIT': 4096,  # Maximum tokens the model can handle
+    'SAFETY_MARGIN': 500,  # Safety buffer to avoid edge cases
+    'MAX_USABLE_TOKENS': 3596,  # CONTEXT_WINDOW_LIMIT - SAFETY_MARGIN
+}

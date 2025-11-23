@@ -46,7 +46,7 @@ apiClient.interceptors.response.use(
     response => response,
     async (error) => {
         const originalRequest = error.config;
-        
+
         // Only handle 401 errors and not retry the same request multiple times
         if (error.response?.status === 401 && !originalRequest._retry) {
             if (isRefreshing) {
@@ -54,13 +54,13 @@ apiClient.interceptors.response.use(
                 return new Promise((resolve, reject) => {
                     failedQueue.push({ resolve, reject });
                 })
-                .then((token) => {
-                    originalRequest.headers.Authorization = `Bearer ${token}`;
-                    return apiClient(originalRequest);
-                })
-                .catch(err => {
-                    return Promise.reject(err);
-                });
+                    .then((token) => {
+                        originalRequest.headers.Authorization = `Bearer ${token}`;
+                        return apiClient(originalRequest);
+                    })
+                    .catch(err => {
+                        return Promise.reject(err);
+                    });
             }
 
             originalRequest._retry = true;
@@ -91,17 +91,17 @@ apiClient.interceptors.response.use(
 
                 const { access } = response.data;
                 const newTokens = { ...tokens, access };
-                
+
                 // Update stored tokens
                 localStorage.setItem('userTokens', JSON.stringify(newTokens));
-                
+
                 // Update the default authorization header
                 apiClient.defaults.headers.common['Authorization'] = `Bearer ${access}`;
                 originalRequest.headers.Authorization = `Bearer ${access}`;
-                
+
                 // Process any queued requests
                 processQueue(null, access);
-                
+
                 // Retry the original request
                 return apiClient(originalRequest);
             } catch (refreshError) {
@@ -119,5 +119,34 @@ apiClient.interceptors.response.use(
         return Promise.reject(error);
     }
 );
+
+// API Endpoints
+export const API_ENDPOINTS = {
+    // Auth
+    TOKEN_OBTAIN: 'token/',
+    TOKEN_REFRESH: 'token/refresh/',
+
+    // Users
+    USERS: 'users/',
+    REGISTER: 'users/register/',
+
+    // Profiles
+    PROFILES: 'profiles/',
+
+    // Assets
+    ASSETS: 'assets/',
+
+    // Courses
+    COURSES: 'courses/',
+    LESSONS: 'courses/lessons/',
+
+    // AI Integration
+    TOOLS_EXECUTE: 'ai/tools/execute/',
+    TOOLS_LIST: 'ai/tools/list/',
+    CHAT_SEND: 'ai/chat/send/',
+
+    // Reviews
+    REVIEWS: 'reviews/',
+};
 
 export default apiClient;

@@ -19,6 +19,14 @@ class Profile(models.Model):
     
     # Stores data like: ["Project-Based", "Friendly", "Web Development"]
     learning_preferences = models.JSONField(default=list, blank=True)
+    
+    # AI-extracted stylistic rules from user feedback
+    # Stores data like: ["Avoid metaphors", "Use Python 3.10+ syntax", "Keep answers under 200 words"]
+    ai_style_rules = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="AI-extracted stylistic preferences from user reviews"
+    )
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
