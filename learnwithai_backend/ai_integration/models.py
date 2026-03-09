@@ -16,3 +16,16 @@ class TaskStatus(models.Model):
     
     def __str__(self):
         return f"{self.task_id} - {self.status}"
+
+
+class Conversation(models.Model):
+    """
+    Store the single active conversation for a user.
+    Previous conversations are deleted when a new one is updated.
+    """
+    user = models.OneToOneField('users.User', on_delete=models.CASCADE, related_name='active_conversation')
+    messages = models.JSONField(default=list)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Conversation for {self.user.email}"

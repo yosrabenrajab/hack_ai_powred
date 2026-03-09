@@ -6,6 +6,7 @@ export interface ExperienceLevel {
 
 export interface Profile {
     username: string;
+    email?: string;  // Added optional email field
     bio: string;
     avatar: string | null;
     cover_image: string | null;

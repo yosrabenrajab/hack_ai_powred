@@ -25,11 +25,11 @@ SECRET_KEY = "django-insecure-($u@bh!v4gv%ln(d)7th_hz43g%m%i^+sd$0=ged7rq82mdhl)
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ["192.168.1.15", "localhost", "127.0.0.1"]
 
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
-    "http://127.0.0.1:5173",
+    "http://192.168.1.15:5173",
 ]
 # Application definition
 
@@ -94,7 +94,7 @@ DATABASES = {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": "learnwithai",
         "USER": "postgres",
-        "PASSWORD": "postgres",
+        "PASSWORD": "123",
         "HOST": "localhost",
         "PORT": "5432",
     }

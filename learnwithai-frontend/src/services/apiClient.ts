@@ -2,7 +2,7 @@ import axios from 'axios';
 import type { AuthResponse } from '@/types/auth';
 
 const apiClient = axios.create({
-    baseURL: 'http://127.0.0.1:8000/api/v1/',
+    baseURL: 'http://192.168.1.15:8000/api/v1/',
     headers: { 'Content-Type': 'application/json' },
 });
 
@@ -147,6 +147,85 @@ export const API_ENDPOINTS = {
 
     // Reviews
     REVIEWS: 'reviews/',
+
+    // Health / ping endpoint (safe check)
+    HEALTH: 'health/',
 };
+
+export type ConnectionCheckResult = {
+    ok: boolean;
+    status?: number;
+    url?: string;
+    method?: string;
+    message?: string;
+    data?: any;
+};
+
+/**
+ * Try to verify backend availability without performing DB modifications.
+ * It prefers OPTIONS (safe) then HEAD, then GET if needed.
+ * testPath can be a path like 'token/' or full path; default checks base + HEALTH.
+ */
+export async function checkBackendConnection(
+    testPath?: string | string[],
+    methods: Array<'OPTIONS' | 'HEAD' | 'GET'> = ['OPTIONS', 'HEAD', 'GET'],
+    timeout = 3000
+): Promise<ConnectionCheckResult> {
+    const paths = Array.isArray(testPath) ? testPath : [testPath ?? API_ENDPOINTS.HEALTH];
+    const base = apiClient.defaults.baseURL ?? '';
+
+    for (const p of paths) {
+        try {
+            const url = new URL(p, base).toString();
+            for (const method of methods) {
+                try {
+                    const resp = await axios.request({
+                        url,
+                        method,
+                        timeout,
+                        validateStatus: () => true, // evaluate status manually
+                    });
+
+                    if (resp.status >= 200 && resp.status < 400) {
+                        return {
+                            ok: true,
+                            status: resp.status,
+                            url,
+                            method,
+                            data: resp.data,
+                        };
+                    } else {
+                        return {
+                            ok: false,
+                            status: resp.status,
+                            url,
+                            method,
+                            message: `Server responded with status ${resp.status}`,
+                            data: resp.data,
+                        };
+                    }
+                } catch (err) {
+                    // network error for this method, try next method
+                    continue;
+                }
+            }
+        } catch {
+            // malformed URL or other error, try next path
+            continue;
+        }
+    }
+    return { ok: false, message: 'No reachable endpoint found (checked safe methods).' };
+}
+
+/** Check if current api baseURL hostname equals a given IP (e.g. 192.168.1.15) */
+export function isUsingLocalIP(ip: string): boolean {
+    try {
+        const base = apiClient.defaults.baseURL ?? '';
+        const u = new URL(base);
+        return u.hostname === ip;
+    } catch {
+        return false;
+    }
+}
 
 export default apiClient;

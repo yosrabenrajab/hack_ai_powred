@@ -1,5 +1,7 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
+import { VoiceProvider } from './context/VoiceContext';
+import { VoiceOrb } from './components/ui/VoiceOrb';
 import AppLayout from './components/AppLayout';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
@@ -17,6 +19,8 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
 };
 
 
+
+
 function App() {
   const { user, isLoading } = useAuth();
 
@@ -26,33 +30,36 @@ function App() {
 
   return (
     <Router>
-      <Routes>
-        <Route path="/login" element={!user ? <LoginPage /> : <Navigate to="/dashboard" />} />
-        <Route path="/register" element={!user ? <RegisterPage /> : <Navigate to="/dashboard" />} />
+      <VoiceProvider>
+        <Routes>
+          <Route path="/login" element={!user ? <LoginPage /> : <Navigate to="/dashboard" />} />
+          <Route path="/register" element={!user ? <RegisterPage /> : <Navigate to="/dashboard" />} />
 
-        {/* --- REVISED PROTECTED ROUTES STRUCTURE --- */}
-        <Route
-          path="/"
-          element={
-            <ProtectedRoute>
-              <AppLayout />
-            </ProtectedRoute>
-          }
-        >
-          {/* Outlet in AppLayout will render these */}
-          <Route index element={<Navigate to="/dashboard" />} />
-          <Route path="dashboard" element={<DashboardPage />} />
-          <Route path="assets" element={<AssetsPage />} />
-          <Route path="profile" element={<ProfilePage />} />
-          <Route path="courses/:courseId" element={<CourseDetailPage />} />
-          <Route path="courses/:courseId/lessons/:lessonId" element={<CourseDetailPage />} />
-        </Route>
+          {/* --- REVISED PROTECTED ROUTES STRUCTURE --- */}
+          <Route
+            path="/"
+            element={
+              <ProtectedRoute>
+                <AppLayout />
+              </ProtectedRoute>
+            }
+          >
+            {/* Outlet in AppLayout will render these */}
+            <Route index element={<Navigate to="/dashboard" />} />
+            <Route path="dashboard" element={<DashboardPage />} />
+            <Route path="assets" element={<AssetsPage />} />
+            <Route path="profile" element={<ProfilePage />} />
+            <Route path="courses/:courseId" element={<CourseDetailPage />} />
+            <Route path="courses/:courseId/lessons/:lessonId" element={<CourseDetailPage />} />
+          </Route>
 
-        {/* Optional: A catch-all route for 404s */}
-        <Route path="*" element={<div>Page Not Found</div>} />
+          {/* Optional: A catch-all route for 404s */}
+          <Route path="*" element={<div>Page Not Found</div>} />
 
-      </Routes>
-      <Toaster richColors theme="dark" />
+        </Routes>
+        <VoiceOrb />
+        <Toaster richColors theme="dark" />
+      </VoiceProvider>
     </Router>
   );
 }

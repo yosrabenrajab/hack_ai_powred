@@ -111,6 +111,34 @@ def send_chat_message_task(task_id: str, message: str, lesson_id: str = None,
                 }
             }
         )
+
+        # Update Conversation storage (Single Active Conversation)
+        if user:
+            from .models import Conversation
+            
+            # Construct the new message pair
+            new_messages = [
+                {"role": "user", "content": message},
+                {"role": "assistant", "content": result['response']}
+            ]
+            
+            # Get existing history or start new
+            # Note: The task received 'history' as an argument, which comes from the frontend.
+            # However, to strictly enforce "single active conversation" stored in backend,
+            # we should probably append to what we have, or if we trust the frontend to send the full history,
+            # we just save that + new response.
+            # The requirement says: "conversation précédemment enregistrée est automatiquement supprimée, puis remplacée par la conversation la plus récente."
+            # This implies we just overwrite with the new state.
+            
+            updated_history = (history or []) + new_messages
+            
+            # Delete old conversation and create new one (or just update)
+            # Using update_or_create to handle "replace" logic efficiently
+            Conversation.objects.update_or_create(
+                user=user,
+                defaults={'messages': updated_history}
+            )
+
         
     except Exception as e:
         print(f"Error in send_chat_message_task: {str(e)}")

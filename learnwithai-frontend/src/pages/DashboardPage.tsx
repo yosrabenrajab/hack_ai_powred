@@ -3,16 +3,20 @@ import type { Course } from '../types/course';
 import CourseService from '../services/CourseService';
 import { CourseCard } from '../components/CourseCard';
 import { Button } from '../components/ui/button';
-import { PlusCircle, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { CreateCourseWizard } from '../components/wizards/CreateCourseWizard';
 import { useCoursePolling } from '../hooks/useCoursePolling';
+import { useVoice } from '@/context/VoiceContext';
+import { useNavigate } from 'react-router-dom';
 
 export default function DashboardPage() {
     const [courses, setCourses] = useState<Course[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [isWizardOpen, setIsWizardOpen] = useState(false);
+
+    // Voice Context
+    const { lastTranscript, speak } = useVoice();
+    const navigate = useNavigate();
 
     useCoursePolling(courses, setCourses);
 
@@ -40,32 +44,46 @@ export default function DashboardPage() {
             loading: 'Deleting course...',
             success: () => {
                 setCourses(prev => prev.filter(c => c.id !== courseId));
+                speak("Cours supprimé.");
                 return 'Course deleted successfully.';
             },
             error: 'Failed to delete course.',
         });
     };
 
-    // --- FIX STARTS HERE: New handler for successful creation ---
-    const handleCourseCreated = (newCourse: Course) => {
-        // Add the new course to the beginning of the list
-        setCourses(prevCourses => [newCourse, ...prevCourses]);
-        setIsWizardOpen(false); // Also close the wizard
-    };
-    // --- FIX ENDS HERE ---
+    // Voice Control Logic
+    useEffect(() => {
+        if (!lastTranscript) return;
+        const command = lastTranscript.toLowerCase();
+
+        console.log("Dashboard command:", command);
+
+        // List courses navigation (basic implementation)
+        if (command.includes('ouvrir le cours') || command.includes('open course')) {
+            const parts = command.split(/cours/);
+            if (parts.length > 1) {
+                const keyword = parts[parts.length - 1].trim();
+                const found = courses.find(c => c.title.toLowerCase().includes(keyword));
+                if (found) {
+                    navigate(`/courses/${found.id}`);
+                    speak(`Ouverture du cours sur ${found.title}`);
+                } else {
+                    speak("Cours non trouvé.");
+                }
+            }
+        }
+
+    }, [lastTranscript, courses]);
 
     return (
         <div className="container mx-auto py-8 space-y-8">
             {/* Header Section */}
             <div className="flex justify-between items-center">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight">My Learning</h1>
+                    <h1 className="text-3xl font-bold tracking-tight text-slate-800">My Learning</h1>
                     <p className="text-muted-foreground">Manage your courses and track your progress.</p>
                 </div>
-                <Button onClick={() => setIsWizardOpen(true)}>
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    Create New Course
-                </Button>
+                {/* Create Button removed from here (Moved to Sidebar) */}
             </div>
 
             {/* Content Section */}
@@ -81,8 +99,7 @@ export default function DashboardPage() {
             ) : courses.length === 0 ? (
                 <div className="text-center py-16 border-2 border-dashed rounded-lg bg-muted/50">
                     <h3 className="text-lg font-semibold">No courses yet</h3>
-                    <p className="text-muted-foreground mb-4">Get started by creating your first AI-powered course.</p>
-                    <Button variant="secondary" onClick={() => setIsWizardOpen(true)}>Create Course</Button>
+                    <p className="text-muted-foreground mb-4">Get started by creating your first AI-powered course using the button in the sidebar.</p>
                 </div>
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -91,14 +108,6 @@ export default function DashboardPage() {
                     ))}
                 </div>
             )}
-
-            {/* Wizard Modal */}
-            <CreateCourseWizard
-                isOpen={isWizardOpen}
-                onOpenChange={setIsWizardOpen}
-                // --- FIX: Pass the new handler to the wizard ---
-                onCourseCreated={handleCourseCreated}
-            />
         </div>
     );
 }

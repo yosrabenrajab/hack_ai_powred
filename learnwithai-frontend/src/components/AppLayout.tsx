@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { NavLink, Outlet, Link } from 'react-router-dom';
+import { NavLink, Outlet, Link, useNavigate } from 'react-router-dom';
+import { CreateCourseWizard } from './wizards/CreateCourseWizard';
+import { LayoutDashboard, Folder, User, PanelLeftOpen, PanelLeftClose, LogOut, PlusCircle, Search, Bell, ChevronLeft, ChevronRight, MoreHorizontal } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useProfile } from '@/hooks/useProfile';
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { LayoutDashboard, Folder, User, PanelLeftClose, PanelLeftOpen, LogOut } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ThemeToggle } from "./ThemeToggle";
@@ -15,6 +16,8 @@ const AppLayout: React.FC = () => {
     const { profile, isLoading } = useProfile();
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+    const [isWizardOpen, setIsWizardOpen] = useState(false);
+    const navigate = useNavigate();
 
     // حفظ حالة الشريط الجانبي في localStorage
     useEffect(() => {
@@ -30,6 +33,16 @@ const AppLayout: React.FC = () => {
 
     const toggleSidebar = () => {
         setIsSidebarCollapsed(!isSidebarCollapsed);
+    };
+
+    const handleCourseCreated = (newCourse: any) => {
+        setIsWizardOpen(false);
+        // Navigate to dashboard if not already there, or force refresh via navigation trick or simple reload for now to ensure consistency
+        if (window.location.pathname === '/dashboard') {
+            window.location.reload();
+        } else {
+            navigate('/dashboard');
+        }
     };
 
     const navLinkClasses = (isActive: boolean, isCollapsed: boolean) =>
@@ -49,9 +62,65 @@ const AppLayout: React.FC = () => {
         return profile?.username?.[0]?.toUpperCase() || 'U';
     };
 
+    // Calendar Component (Functional)
+    const CalendarWidget = () => {
+        const today = new Date();
+        const currentMonth = today.toLocaleString('default', { month: 'short' });
+        const currentYear = today.getFullYear();
+        const currentDay = today.getDate();
+
+        // Simple calendar logic
+        const daysInMonth = new Date(currentYear, today.getMonth() + 1, 0).getDate();
+        const firstDayOfMonth = new Date(currentYear, today.getMonth(), 1).getDay(); // 0 = Sunday
+        // Adjust for Mon start if needed, but let's stick to standard Sun=0 or Mon=1 
+        // Header says Mon Tue Wed... So 1=Mon.
+        const startOffset = firstDayOfMonth === 0 ? 6 : firstDayOfMonth - 1;
+
+        const days = [];
+        // Empty slots
+        for (let i = 0; i < startOffset; i++) {
+            days.push(<div key={`empty-${i}`} className="p-2"></div>);
+        }
+        // Days
+        for (let d = 1; d <= daysInMonth; d++) {
+            const isToday = d === currentDay;
+            days.push(
+                <div
+                    key={d}
+                    className={cn(
+                        "p-2 text-sm font-medium rounded-full w-8 h-8 flex items-center justify-center mx-auto cursor-pointer transition-all",
+                        isToday
+                            ? "bg-[#4F46E5] text-white shadow-lg shadow-indigo-200"
+                            : "text-slate-600 hover:bg-slate-100"
+                    )}
+                >
+                    {d}
+                </div>
+            );
+        }
+
+        return (
+            <div className="p-4 bg-white rounded-2xl shadow-sm border border-slate-100">
+                <div className="flex items-center justify-between mb-4">
+                    <h3 className="font-bold text-slate-800">{currentMonth} {currentYear}</h3>
+                    <div className="flex gap-2">
+                        <Button variant="ghost" size="icon" className="h-6 w-6"><ChevronLeft className="h-4 w-4" /></Button>
+                        <Button variant="ghost" size="icon" className="h-6 w-6"><ChevronRight className="h-4 w-4" /></Button>
+                    </div>
+                </div>
+                <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-slate-400 mb-2">
+                    <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div>
+                </div>
+                <div className="grid grid-cols-7 gap-1 text-center">
+                    {days}
+                </div>
+            </div>
+        );
+    };
+
     return (
         <TooltipProvider>
-            <div className="flex min-h-screen w-full bg-background">
+            <div className="flex min-h-screen w-full bg-[#F3F4F6]">
                 {/* --- Mobile Menu Overlay --- */}
                 {isMobileMenuOpen && (
                     <div
@@ -60,37 +129,62 @@ const AppLayout: React.FC = () => {
                     />
                 )}
 
-                {/* --- Sidebar --- */}
+                {/* --- Left Sidebar --- */}
                 <aside className={cn(
-                    "fixed inset-y-0 left-0 z-50 flex flex-col border-r bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 transition-all duration-300 ease-in-out",
+                    "fixed inset-y-0 left-0 z-50 flex flex-col border-r bg-[#2D3083] text-white transition-all duration-300 ease-in-out", // Updated BG color to match image (approx purple/blue)
                     isSidebarCollapsed ? "w-[70px]" : "w-[280px]",
                     "hidden md:flex",
                     isMobileMenuOpen && "flex md:hidden"
                 )}>
                     {/* Logo Section */}
                     <div className={cn(
-                        "flex h-[60px] items-center border-b transition-all duration-200",
-                        isSidebarCollapsed ? "px-4 justify-center" : "px-6"
+                        "flex h-[80px] items-center transition-all duration-200",
+                        isSidebarCollapsed ? "justify-center" : "px-8"
                     )}>
-                        <Link to="/dashboard" className="flex items-center gap-2 font-semibold text-lg">
-                            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                                <span className="text-sm font-bold">L</span>
-                            </div>
-                            {!isSidebarCollapsed && <span>Learn with AI</span>}
+                        <Link to="/dashboard" className="flex items-center gap-2 font-bold text-2xl tracking-tight">
+                            {!isSidebarCollapsed ? <span>ē Coursie</span> : <span>ē</span>}
                         </Link>
                     </div>
 
+                    {/* Create Course Button (Moved here) */}
+                    {!isSidebarCollapsed && (
+                        <div className="px-6 mb-6">
+                            <Button
+                                onClick={() => setIsWizardOpen(true)}
+                                className="w-full bg-white/10 hover:bg-white/20 text-white border-0 justify-start gap-3 h-12 rounded-xl"
+                            >
+                                <PlusCircle className="h-5 w-5" />
+                                <span>Create New Course</span>
+                            </Button>
+                        </div>
+                    )}
+                    {isSidebarCollapsed && (
+                        <div className="px-2 mb-6 flex justify-center">
+                            <Button
+                                onClick={() => setIsWizardOpen(true)}
+                                size="icon"
+                                className="bg-white/10 hover:bg-white/20 text-white border-0 h-10 w-10 rounded-xl"
+                            >
+                                <PlusCircle className="h-5 w-5" />
+                            </Button>
+                        </div>
+                    )}
+
                     {/* Navigation */}
-                    <nav className="flex-1 grid items-start p-4 gap-2">
+                    <nav className="flex-1 grid items-start px-4 gap-2">
                         {navItems.map(item => (
                             <NavLink key={item.to} to={item.to} onClick={() => setIsMobileMenuOpen(false)}>
                                 {({ isActive }) => (
                                     <Tooltip>
                                         <TooltipTrigger asChild>
-                                            <span className={navLinkClasses(isActive, isSidebarCollapsed)}>
+                                            <span className={cn(
+                                                "flex items-center gap-4 rounded-xl px-4 py-3 transition-all duration-200",
+                                                isActive ? "bg-white/10 text-white font-medium shadow-sm" : "text-white/60 hover:text-white hover:bg-white/5",
+                                                isSidebarCollapsed && "justify-center px-2"
+                                            )}>
                                                 <item.icon className="h-5 w-5 flex-shrink-0" />
                                                 {!isSidebarCollapsed && (
-                                                    <span className="truncate">{item.label}</span>
+                                                    <span className="truncate text-sm">{item.label}</span>
                                                 )}
                                             </span>
                                         </TooltipTrigger>
@@ -105,89 +199,122 @@ const AppLayout: React.FC = () => {
                         ))}
                     </nav>
 
-                    {/* Footer Section */}
-                    <div className="p-4 border-t">
-                        <ThemeToggle />
+                    {/* Footer Section (Settings etc) */}
+                    <div className="p-6 mt-auto">
+                        {!isSidebarCollapsed && (
+                            <div className="bg-white/10 rounded-xl p-4 flex items-center gap-3">
+                                <div className="h-10 w-10 rounded-full bg-indigo-500 flex items-center justify-center text-sm font-bold">
+                                    {getUserInitials()}
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                    <p className="text-sm font-medium truncate">{profile?.username}</p>
+                                    <p className="text-xs text-white/50 truncate">Premium Plan</p>
+                                </div>
+                                <LogOut className="h-4 w-4 text-white/50 cursor-pointer hover:text-white" onClick={logout} />
+                            </div>
+                        )}
                     </div>
                 </aside>
 
-                {/* --- Main Content --- */}
+                {/* --- Main Layout Container (Content + Right Sidebar) --- */}
                 <div className={cn(
-                    "flex flex-col flex-1 transition-all duration-300 ease-in-out",
+                    "flex flex-1 transition-all duration-300 ease-in-out",
                     isSidebarCollapsed ? "md:ml-[70px]" : "md:ml-[280px]"
                 )}>
-                    {/* Header */}
-                    <header className="sticky top-0 z-30 flex h-[60px] items-center gap-4 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 px-6">
-                        {/* Mobile Menu Button */}
-                        <Button
-                            variant="outline"
-                            size="icon"
-                            className="md:hidden"
-                            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                        >
-                            <PanelLeftOpen className="h-5 w-5" />
-                        </Button>
-
-                        {/* Desktop Toggle Button */}
-                        <Button
-                            variant="outline"
-                            size="icon"
-                            className="hidden md:flex"
-                            onClick={toggleSidebar}
-                        >
-                            {isSidebarCollapsed ? (
-                                <PanelLeftOpen className="h-5 w-5" />
-                            ) : (
-                                <PanelLeftClose className="h-5 w-5" />
-                            )}
-                        </Button>
-
-                        <div className="flex-1" />
-
-                        {/* Theme Toggle */}
-                        <ThemeToggle />
-
-                        {/* User Dropdown */}
-                        {!isLoading && profile && (
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <Button variant="ghost" className="relative h-8 w-8 rounded-full">
-                                        <Avatar className="h-8 w-8">
-                                            <AvatarImage src={profile.avatar || ''} alt={profile.username} />
-                                            <AvatarFallback>{getUserInitials()}</AvatarFallback>
-                                        </Avatar>
-                                    </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent className="w-56" align="end" forceMount>
-                                    <div className="flex items-center justify-start gap-2 p-2">
-                                        <div className="flex flex-col space-y-1 leading-none">
-                                            <p className="font-medium">
-                                                {profile.username}
-                                            </p>
-                                        </div>
-                                    </div>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem asChild>
-                                        <Link to="/profile" className="flex items-center gap-2">
-                                            <User className="h-4 w-4" />
-                                            Profile
-                                        </Link>
-                                    </DropdownMenuItem>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem onClick={logout} className="flex items-center gap-2 text-red-600">
-                                        <LogOut className="h-4 w-4" />
-                                        Log out
-                                    </DropdownMenuItem>
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        )}
-                    </header>
-
                     {/* Main Content Area */}
-                    <main className="flex-1 p-6">
-                        <Outlet />
-                    </main>
+                    <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+                        {/* Header (Top Bar with Search etc - replicating image style simple header) */}
+                        <header className="flex h-[80px] items-center justify-between px-8 bg-transparent">
+                            {/* Mobile Toggle */}
+                            <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}>
+                                <PanelLeftOpen className="h-6 w-6 text-slate-600" />
+                            </Button>
+
+                            {/* Title or Breadcrumbs */}
+                            <div className="hidden md:block">
+                                {/* Only show if needed, otherwise clean */}
+                            </div>
+
+                            {/* Top Right Actions */}
+                            <div className="flex items-center gap-4 ml-auto">
+                                <div className="h-10 w-10 rounded-full bg-white flex items-center justify-center shadow-sm text-slate-400">
+                                    <Search className="h-5 w-5" />
+                                </div>
+                                <div className="h-10 w-10 rounded-full bg-white flex items-center justify-center shadow-sm text-slate-400 relative">
+                                    <Bell className="h-5 w-5" />
+                                    <span className="absolute top-2 right-2 h-2 w-2 bg-red-500 rounded-full border-2 border-white"></span>
+                                </div>
+                            </div>
+                        </header>
+
+                        <main className="flex-1 overflow-y-auto px-8 pb-8">
+                            <Outlet />
+                        </main>
+                    </div>
+
+                    {/* --- Right Sidebar (Widgets) --- */}
+                    <aside className="hidden xl:flex w-[350px] flex-col border-l bg-white/50 p-8 gap-8 overflow-y-auto">
+
+                        {/* User Profile Widget (Top Right) */}
+                        <div className="flex items-center gap-4 justify-end mb-4">
+                            <div className="text-right">
+                                <p className="text-sm font-bold text-slate-900">{profile?.username}</p>
+                                <p className="text-xs text-slate-500">Student</p>
+                            </div>
+                            <Avatar className="h-12 w-12 border-2 border-white shadow-md">
+                                <AvatarImage src={profile?.avatar || ''} />
+                                <AvatarFallback>{getUserInitials()}</AvatarFallback>
+                            </Avatar>
+                        </div>
+
+                        {/* Calendar Widget */}
+                        <div>
+                            <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center justify-between">
+                                Calendar
+                                <MoreHorizontal className="h-5 w-5 text-slate-400" />
+                            </h3>
+                            <CalendarWidget />
+                        </div>
+
+                        {/* Online Users omitted as requested */}
+
+                        {/* Schedule / Upcoming (Filling space) */}
+                        <div>
+                            <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center justify-between">
+                                Upcoming Classes
+                            </h3>
+                            <div className="space-y-4">
+                                <div className="flex gap-4 items-start p-4 bg-white rounded-2xl shadow-sm border border-slate-100">
+                                    <div className="min-w-[50px] text-center">
+                                        <p className="text-xs text-slate-400 font-bold uppercase">Nov</p>
+                                        <p className="text-lg font-bold text-indigo-600">10</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-sm font-bold text-slate-800">Design Systems</p>
+                                        <p className="text-xs text-slate-500 mt-1">10:00 AM - 11:30 AM</p>
+                                    </div>
+                                </div>
+                                <div className="flex gap-4 items-start p-4 bg-white rounded-2xl shadow-sm border border-slate-100">
+                                    <div className="min-w-[50px] text-center">
+                                        <p className="text-xs text-slate-400 font-bold uppercase">Nov</p>
+                                        <p className="text-lg font-bold text-pink-500">12</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-sm font-bold text-slate-800">React Advanced</p>
+                                        <p className="text-xs text-slate-500 mt-1">09:00 AM - 10:30 AM</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </aside>
                 </div>
+
+                <CreateCourseWizard
+                    isOpen={isWizardOpen}
+                    onOpenChange={setIsWizardOpen}
+                    onCourseCreated={handleCourseCreated}
+                />
             </div>
         </TooltipProvider>
     );

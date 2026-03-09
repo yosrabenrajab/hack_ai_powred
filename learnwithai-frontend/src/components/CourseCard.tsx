@@ -60,7 +60,14 @@ export function CourseCard({ course, onDelete }: CourseCardProps) {
 
 
   return (
-    <Card className={`flex flex-col h-full hover:shadow-md transition-shadow duration-200 ${isGenerating ? 'opacity-75' : ''}`}>
+    <Card
+      onClick={handleCardClick}
+      className={`
+      flex flex-col h-full 
+      glass-panel border-0 
+      transition-all duration-300 hover:scale-[1.02] hover:shadow-2xl hover:bg-white/5 cursor-pointer
+      ${isGenerating ? 'opacity-75 animate-pulse cursor-not-allowed' : ''}
+    `}>
       <CardHeader>
         <div className="flex justify-between items-start gap-2">
           <CardTitle className="text-xl line-clamp-2">{course.title}</CardTitle>
@@ -122,11 +129,9 @@ export function CourseCard({ course, onDelete }: CourseCardProps) {
 
       <CardFooter>
         {/* --- FIX STARTS HERE: Corrected button logic --- */}
-        <Button onClick={handleCardClick} disabled={isGenerating || isPending || isFailed}>
-          {isGenerating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {isGenerating ? 'Generating...' : isPending ? 'Pending...' : isFailed ? 'Failed...' : 'Continue Learning'}
-        </Button>
+        <div className="text-xs text-muted-foreground w-full text-right">
+          {isGenerating ? 'Generating...' : isPending ? 'Pending...' : isFailed ? 'Failed' : 'Status: Ready'}
+        </div>
       </CardFooter>
     </Card>
   );
